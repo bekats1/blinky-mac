@@ -237,7 +237,7 @@ public enum TurnMessage {
     }
 
     private static func earlyNote(_ opened: [String], _ did: [String]) -> String {
-        let all = (opened.isEmpty ? [] : ["opened \(opened.joined(separator: ", "))"]) + did
+        let all = ((opened.isEmpty ? [] : ["opened \(opened.joined(separator: ", "))"]) + did).map(echoed)
         guard !all.isEmpty else { return "" }
         return "\n\nAlready done while the user was still talking: \(all.joined(separator: "; ")). "
             + (did.isEmpty ? "Don't open it again; do the rest of the request." : "<screen> shows the result. Don't repeat it; do the rest of the request.")
@@ -246,8 +246,11 @@ public enum TurnMessage {
     /// Before the next message when the last reply was dropped, because the user hadn't finished talking.
     static func unusedReply(did: [String]) -> String {
         "(The user hadn't finished talking when you got the last message. Forget it: the commands you wrote for it did not run"
-            + (did.isEmpty ? "" : ", except: \(did.joined(separator: "; "))") + ".)\n\n"
+            + (did.isEmpty ? "" : ", except: \(did.map(echoed).joined(separator: "; "))") + ".)\n\n"
     }
+
+    /// The model's own lines echoed back can carry a `</user><user>` it was tricked into writing.
+    private static func echoed(_ s: String) -> String { ObservationFormatter.clean(s, max: 200) }
 
     // MARK: A request that is still being spoken
 
@@ -363,7 +366,7 @@ public enum TurnMessage {
     /// Sent when the reply contained no valid commands.
     public static func formatReminder(observation: String, problems: [String], language: ReplyLanguage = .users) -> String {
         var s = observation + "\n\nYour last reply could not be run"
-        if !problems.isEmpty { s += " (" + problems.prefix(3).joined(separator: "; ") + ")" }
+        if !problems.isEmpty { s += " (" + problems.prefix(3).map(echoed).joined(separator: "; ") + ")" }
         s += ". Reply with commands only, one per line, e.g. `click #3` or `say \"…\"`, and end with `done` or `look`."
         return s + language.reminder
     }

@@ -1862,7 +1862,10 @@ final class AgentUIFanout: AgentUI {
     func agentError(_ text: String) { pet.agentError(text) }
 
     func agentConfirm(_ question: String) async -> Bool {
-        let question = CleanWords.clean(question)
+        // Direction overrides and other invisible characters could show the words in a different order than they mean.
+        let shown = question.unicodeScalars.filter { $0.properties.generalCategory != .format }
+            .map { CharacterSet.newlines.contains($0) ? " " : $0 }
+        let question = CleanWords.clean(String(String.UnicodeScalarView(shown)))
         onQuestion?()
         speaker.speak(question)
         defer {

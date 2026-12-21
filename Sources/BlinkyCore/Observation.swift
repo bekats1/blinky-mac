@@ -230,15 +230,12 @@ public enum ObservationFormatter {
 
     /// Makes screen text (labels, values, titles, app names, feedback) safe to quote on one line:
     /// every line break, control character and run of spaces becomes a single space, `"` becomes `'`,
-    /// and a `<` that could open a tag becomes `‹`, so on-screen text can never look like the end of
-    /// the `<screen>` block or a `<user>` message. Truncated to `max` characters.
+    /// and every `<` (also full-width `＜` and small `﹤`) becomes `‹`, so on-screen text can never look like the
+    /// end of the `<screen>` block or a `<user>` message. Truncated to `max` characters.
     public static func clean(_ s: String, max: Int) -> String {
         var scalars = String.UnicodeScalarView()
         var pendingSpace = false
-        var iterator = s.unicodeScalars.makeIterator()
-        var next = iterator.next()
-        while let scalar = next {
-            next = iterator.next()
+        for scalar in s.unicodeScalars {
             switch scalar.properties.generalCategory {
             case .control, .lineSeparator, .paragraphSeparator, .spaceSeparator:
                 pendingSpace = !scalars.isEmpty // Leading and trailing spaces are dropped.
@@ -256,7 +253,8 @@ public enum ObservationFormatter {
             }
             switch scalar {
             case "\"": scalars.append("'")
-            case "<" where next.map(startsTag) ?? false: scalars.append("‹")
+            // Always: a check on the next character misses `<` + zero-width space + `/user>`, as that space is dropped.
+            case "<", "\u{FF1C}", "\u{FE64}": scalars.append("‹")
             default: scalars.append(scalar)
             }
         }
@@ -265,10 +263,6 @@ public enum ObservationFormatter {
         return t
     }
 
-    /// `<` followed by this could read as a tag (`<screen>`, `</user>`, `<!--`, `<?xml`).
-    private static func startsTag(_ scalar: Unicode.Scalar) -> Bool {
-        scalar == "/" || scalar == "!" || scalar == "?" || scalar.properties.isAlphabetic
-    }
 
     private static let timeFormatter: DateFormatter = {
         let f = DateFormatter()

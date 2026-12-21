@@ -158,9 +158,9 @@ public struct OpenCodeTurnReader {
     /// The message of an OpenCode error object (`{name, data: {message, statusCode, responseBody}}`).
     static func message(of error: [String: Any]) -> String {
         let data = error["data"] as? [String: Any] ?? [:]
-        let message = (data["message"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        if !message.isEmpty { return message }
-        if let name = error["name"] as? String, !name.isEmpty { return name }
+        // Providers can return kilobytes of HTML or JSON here: bound and clean it like the HTTP path does.
+        if let message = HTTPModelErrors.sanitizedDetail(data["message"] as? String, secret: "") { return message }
+        if let name = HTTPModelErrors.sanitizedDetail(error["name"] as? String, secret: "", limit: 80) { return name }
         return "OpenCode reported an error."
     }
 
