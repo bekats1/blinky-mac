@@ -145,13 +145,13 @@ public enum ClaudeStreamDecoder {
                 isError: obj["is_error"] as? Bool ?? subtype.hasPrefix("error"),
                 subtype: subtype,
                 text: text,
-                durationMs: intValue(obj["duration_ms"]),
-                apiDurationMs: intValue(obj["duration_api_ms"]),
+                durationMs: jsonInt(obj["duration_ms"]),
+                apiDurationMs: jsonInt(obj["duration_api_ms"]),
                 costUSD: obj["total_cost_usd"] as? Double,
-                inputTokens: intValue(usage?["input_tokens"]),
-                outputTokens: intValue(usage?["output_tokens"]),
-                cacheReadTokens: intValue(usage?["cache_read_input_tokens"]),
-                cacheCreationTokens: intValue(usage?["cache_creation_input_tokens"]),
+                inputTokens: jsonInt(usage?["input_tokens"]),
+                outputTokens: jsonInt(usage?["output_tokens"]),
+                cacheReadTokens: jsonInt(usage?["cache_read_input_tokens"]),
+                cacheCreationTokens: jsonInt(usage?["cache_creation_input_tokens"]),
                 terminalReason: obj["terminal_reason"] as? String
             ))
 
@@ -171,12 +171,6 @@ public enum ClaudeStreamDecoder {
         }
     }
 
-    private static func intValue(_ any: Any?) -> Int? {
-        if let i = any as? Int { return i }
-        if let d = any as? Double { return Int(d) }
-        if let n = any as? NSNumber { return n.intValue }
-        return nil
-    }
 }
 
 /// How a user message is delivered relative to a turn that is already running.

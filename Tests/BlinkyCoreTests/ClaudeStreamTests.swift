@@ -248,4 +248,9 @@ final class ClaudeLineSplitterTests: XCTestCase {
         XCTAssertEqual(lines.first?.utf8.count, big.utf8.count)
         XCTAssertEqual(lines.last, "next")
     }
+
+    func testHugeNumbersInResultDoNotCrash() {
+        let line = #"{"type":"result","subtype":"success","is_error":false,"duration_ms":1e20,"duration_api_ms":-1e300,"result":"ok","usage":{"input_tokens":1e40}}"#
+        XCTAssertNotNil(ClaudeStreamDecoder.decode(line: line))
+    }
 }

@@ -366,7 +366,7 @@ public final class OpenCodeSession: ClaudeSessioning {
         ]
         turn.promptTask = Task { [weak self] in
             do {
-                _ = try await self?.post(server, path: "/session/\(sessionID)/prompt_async", body: body)
+                _ = try await self?.post(server, path: "/session/\(Self.part(sessionID))/prompt_async", body: body)
             } catch {
                 guard let self, self.active === turn, !Task.isCancelled else { return }
                 self.fail(turn, message: "OpenCode didn't accept the message: \((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)")
@@ -455,12 +455,12 @@ public final class OpenCodeSession: ClaudeSessioning {
         Task { [weak self] in
             guard let self else { return }
             do {
-                _ = try await self.post(server, path: "/permission/\(requestID)/reply", body: body)
+                _ = try await self.post(server, path: "/permission/\(Self.part(requestID))/reply", body: body)
             } catch where Self.isNotFound(error) {
                 return
             } catch {
                 do {
-                    _ = try await self.post(server, path: "/session/\(sessionID)/permissions/\(requestID)", body: ["response": "reject"])
+                    _ = try await self.post(server, path: "/session/\(Self.part(sessionID))/permissions/\(Self.part(requestID))", body: ["response": "reject"])
                 } catch where Self.isNotFound(error) {
                     return
                 } catch {
@@ -484,7 +484,7 @@ public final class OpenCodeSession: ClaudeSessioning {
     }
 
     private func abortOpenCodeSession(server: OpenCodeServerProcess, sessionID: String) {
-        Task { [weak self] in _ = try? await self?.post(server, path: "/session/\(sessionID)/abort", body: [:]) }
+        Task { [weak self] in _ = try? await self?.post(server, path: "/session/\(Self.part(sessionID))/abort", body: [:]) }
     }
 
     private func dropTurns() {
@@ -497,8 +497,14 @@ public final class OpenCodeSession: ClaudeSessioning {
 
     // MARK: HTTP
 
+    /// An id from OpenCode as one path segment: a space or `%` would make no URL, a `/` or `?` another endpoint.
+    private static func part(_ id: String) -> String {
+        id.addingPercentEncoding(withAllowedCharacters: CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "/?#%"))) ?? ""
+    }
+
     private func post(_ server: OpenCodeServerProcess, path: String, body: [String: Any]) async throws -> [String: Any]? {
-        var request = URLRequest(url: URL(string: server.url.absoluteString + path)!)
+        guard let url = URL(string: server.url.absoluteString + path) else { throw OpenCodeError.failed("bad request path \(path)") }
+        var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue(server.authorization, forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
