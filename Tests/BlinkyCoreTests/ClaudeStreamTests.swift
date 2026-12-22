@@ -252,5 +252,8 @@ final class ClaudeLineSplitterTests: XCTestCase {
     func testHugeNumbersInResultDoNotCrash() {
         let line = #"{"type":"result","subtype":"success","is_error":false,"duration_ms":1e20,"duration_api_ms":-1e300,"result":"ok","usage":{"input_tokens":1e40}}"#
         XCTAssertNotNil(ClaudeStreamDecoder.decode(line: line))
+        XCTAssertNil(jsonInt(NSNumber(value: 1e20)))
+        XCTAssertEqual([NSNumber(value: 12), NSNumber(value: 1.9)].map(jsonInt), [12, 1])
+        XCTAssertNotNil(TurnResult(isError: false, subtype: "success", inputTokens: .max, outputTokens: 1).conversationTokens)
     }
 }

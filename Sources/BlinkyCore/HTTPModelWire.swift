@@ -660,7 +660,6 @@ struct HTTPUsage: Sendable, Equatable {
 }
 
 func jsonInt(_ any: Any?) -> Int? {
-    if let n = any as? NSNumber { return n.intValue }
     if let i = any as? Int { return i }
     if let d = any as? Double { return Int(exactly: d.rounded(.towardZero)) } // Int(1e20) traps
     return nil

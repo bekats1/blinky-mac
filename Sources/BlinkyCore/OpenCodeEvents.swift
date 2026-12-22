@@ -138,8 +138,8 @@ public struct OpenCodeTurnReader {
             reportedUsage.insert(id)
             let tokens = info["tokens"] as? [String: Any] ?? [:]
             let cache = tokens["cache"] as? [String: Any] ?? [:]
-            signals.append(.usage(input: Self.int(tokens["input"]), output: Self.int(tokens["output"]),
-                                  cacheRead: Self.int(cache["read"]), finish: info["finish"] as? String))
+            signals.append(.usage(input: jsonInt(tokens["input"]), output: jsonInt(tokens["output"]),
+                                  cacheRead: jsonInt(cache["read"]), finish: info["finish"] as? String))
         }
         return signals
     }
@@ -172,10 +172,5 @@ public struct OpenCodeTurnReader {
         if let message = HTTPModelErrors.sanitizedDetail(data["message"] as? String, secret: "") { return message }
         if let name = HTTPModelErrors.sanitizedDetail(error["name"] as? String, secret: "", limit: 80) { return name }
         return "OpenCode reported an error."
-    }
-
-    private static func int(_ value: Any?) -> Int? {
-        if let number = value as? NSNumber { return number.intValue }
-        return value as? Int
     }
 }

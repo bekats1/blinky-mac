@@ -47,7 +47,7 @@ public struct TurnResult: Sendable, Equatable {
     /// and newly cached input) plus what it wrote. Nil when the CLI reported no usage.
     public var conversationTokens: Int? {
         let parts = [inputTokens, cacheReadTokens, cacheCreationTokens, outputTokens].compactMap { $0 }
-        return parts.isEmpty ? nil : parts.reduce(0, +)
+        return parts.isEmpty ? nil : parts.reduce(0, &+) // The numbers are the server's: a sum must not trap.
     }
 
     /// Best-effort detection of "you're not signed in" style failures.
