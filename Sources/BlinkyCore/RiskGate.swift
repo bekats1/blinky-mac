@@ -453,6 +453,11 @@ public enum LiveKeyCheck {
             || (RiskGate.isTerminal(bundleID: frontBundleID) && RiskGate.runsLine(combo))
     }
 
+    /// Whether typing `text` can press a button: with no text field focused, a space in it does.
+    public static func typingPresses(_ text: String, role: String?) -> Bool {
+        text.contains(" ") && !editsText(role: role, length: nil)
+    }
+
     /// `combos` with a repeated guarded key (`return*3`) written out, so that each press is checked.
     public static func singlePresses(_ combos: [KeyCombo], frontBundleID: String?) -> [KeyCombo] {
         combos.flatMap { combo in

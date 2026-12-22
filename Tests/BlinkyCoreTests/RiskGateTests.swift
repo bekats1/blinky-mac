@@ -337,6 +337,13 @@ final class RiskGateTests: XCTestCase {
                      "a field's placeholder is not a button")
     }
 
+    func testATypedSpaceOnAButtonIsAPress() {
+        XCTAssertTrue(LiveKeyCheck.typingPresses(" ", role: "AXButton"))
+        XCTAssertTrue(LiveKeyCheck.typingPresses("x ", role: nil), "nothing known about the focus")
+        XCTAssertFalse(LiveKeyCheck.typingPresses("Hi Sam", role: "AXTextArea"))
+        XCTAssertFalse(LiveKeyCheck.typingPresses("Hi", role: "AXButton"))
+    }
+
     func testWhatIsUnderThePointerIsJudgedLikeAButtonOnTheScreen() {
         let delete = LiveKeyCheck.clickQuestion(live("AXMenuItem", "Delete Conversation…"), appName: "Messages")
         XCTAssertEqual(delete?.text, "Click “Delete Conversation…” in Messages?")

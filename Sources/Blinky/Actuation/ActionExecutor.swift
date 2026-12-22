@@ -956,6 +956,7 @@ final class ActionExecutor: ActionExecuting {
             }
             await prepareKeyboard()
             try Task.checkCancellation()
+            if !pastes, LiveKeyCheck.typingPresses(part, role: field.role) { try await checkLiveKeyTarget("space", generation: gen) }
             // The part ends with its Return: check what it would press, once the keyboard is back with the
             // app (a password question just asked leaves the focus in Blinky's panel, which reads as
             // unknown), and after the text before it is in: typing can enable a default button ("Type the
