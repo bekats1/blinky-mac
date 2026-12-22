@@ -47,9 +47,11 @@ enum RiskGate {
             }
             return nil
 
-        case let .drag(_, to):
-            guard let screen, let element = element(at: to, in: screen, roles: nil),
-                  isTrash(element.label) else { return nil }
+        case let .drag(from, to):
+            guard let screen, let element = element(at: to, in: screen, roles: nil), isTrash(element.label) else {
+                // Let go on the button it began on, a drag is a click.
+                return riskQuestion(for: .click(from, button: .left, count: 1, modifiers: []), screen: screen, openedApp: openedApp)
+            }
             return RiskQuestion(text: "Drag to “\(ObservationFormatter.clean(element.label, max: 40))” in \(screen.appName)? It deletes what you drop.",
                                 waiverWords: [])
 
