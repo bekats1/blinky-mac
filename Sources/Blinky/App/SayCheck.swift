@@ -59,9 +59,10 @@ enum SayCheck {
         let activity = UserActivityMonitor()
         var stoppedByUser = false
         activity.onUserTakeover = {
-            guard isRecording, agent.phase.isBusy || saying != nil, !stoppedByUser else { return }
+            guard isRecording, agent.phase.isBusy || saying != nil, !stoppedByUser else { return false }
             stoppedByUser = true
             agent.stop()
+            return false
         }
         agent.onPhaseChange = { activity.agentActive = $0.isBusy }
         activity.start()

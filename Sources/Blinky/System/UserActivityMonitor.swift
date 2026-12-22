@@ -23,7 +23,7 @@ final class UserActivityMonitor: UserActivityMonitoring {
         }
     }
 
-    var onUserTakeover: (() -> Void)?
+    var onUserTakeover: (() -> Bool)?
     var onUserIdle: (() -> Void)?
     var onDoubleEscape: (() -> Void)?
     private(set) var lastInputElsewhere: TimeInterval = 0
@@ -111,12 +111,10 @@ final class UserActivityMonitor: UserActivityMonitoring {
         }
     }
 
-    private func registerRealInput(_ event: NSEvent) {
-        let now = ProcessInfo.processInfo.systemUptime
-
+    func registerRealInput(_ event: NSEvent) {
         if isTakenOver {
             // Any real input keeps the takeover alive; the idle task watches this timestamp.
-            lastRealInputUptime = now
+            lastRealInputUptime = ProcessInfo.processInfo.systemUptime
             return
         }
 
@@ -130,11 +128,15 @@ final class UserActivityMonitor: UserActivityMonitoring {
             break // Clicks, scrolls and key presses count immediately.
         }
 
-        isTakenOver = true
         movement = 0
-        lastRealInputUptime = now
+        if onUserTakeover?() == true { takeOver() }
+    }
+
+    /// The task is paused: `onUserIdle` follows once the user has been still for a moment.
+    func takeOver() {
+        isTakenOver = true
+        lastRealInputUptime = ProcessInfo.processInfo.systemUptime
         scheduleIdleCheck()
-        onUserTakeover?()
     }
 
     /// One task per takeover: it sleeps until `idleDelay` after the latest real input and

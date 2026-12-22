@@ -889,14 +889,19 @@ public final class AgentController: ActionExecutorDelegate {
     /// screen as it was, so (as with a steer) it is dropped, the live turn is interrupted, and the task
     /// carries on from a fresh look at the screen in `userResumed()`.
     /// Ignored while confirming (the user is answering the prompt) or when not busy.
-    public func userTookOver() {
-        guard phase.isBusy, phase != .paused, phase != .confirming else { return }
+    /// - Returns: Whether the task is paused now, to go on with `userResumed()`.
+    @discardableResult
+    public func userTookOver() -> Bool {
+        guard phase.isBusy, phase != .paused, phase != .confirming else { return phase == .paused }
         // Their keys and the dictated words would mix.
         stopDictating()
         // Nothing is running, and the next message comes with a fresh look anyway.
-        guard live?.isWaiting != true, !isHeldForCorrection else { return }
+        guard live?.isWaiting != true, !isHeldForCorrection else { return false }
         // The model never heard of it, so it could not carry on.
-        if quickGeneration == generation { return stop() }
+        if quickGeneration == generation {
+            stop()
+            return false
+        }
         generation += 1
         cancelLook()
         executor.cancelAll()
@@ -914,6 +919,7 @@ public final class AgentController: ActionExecutorDelegate {
         // The interrupted turn may not have been kept whole: the screen after the takeover goes out in full.
         nextScreenInFull = true
         phase = .paused
+        return true
     }
 
     /// The user let go: look at the screen again and continue from there.

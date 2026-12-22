@@ -140,7 +140,8 @@ protocol UserActivityMonitoring: AnyObject {
     /// Set by the app while the agent is working; takeover detection only fires when true.
     var agentActive: Bool { get set }
     /// The user moved the mouse / clicked / typed (real input, not Blinky's) while the agent was active.
-    var onUserTakeover: (() -> Void)? { get set }
+    /// Returns whether that paused it; if not, the next input is reported too.
+    var onUserTakeover: (() -> Bool)? { get set }
     /// After a takeover, the user has been still for a moment.
     var onUserIdle: (() -> Void)? { get set }
     /// When the user last clicked or pressed a key in another app (system uptime).

@@ -406,7 +406,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // They are doing it already, or the page has moved: what he points at may be gone.
             self.speaker.stop()
             self.overlay.endExplanation()
-            if self.agent.phase.isBusy, self.settings.pauseOnUserInput { self.agent.userTookOver() }
+            if self.settings.pauseOnUserInput, self.agent.userTookOver() { self.activity.takeOver() }
         }
         executor.narrate = { [weak self] words in
             let started = ContinuousClock.now
@@ -1184,8 +1184,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         activity = UserActivityMonitor()
         activity.onUserTakeover = { [weak self] in
             // While he explains, the pointer may follow along; a click is another matter (`onUserActed`).
-            guard let self, self.settings.pauseOnUserInput, !self.overlay.isExplaining else { return }
-            self.agent.userTookOver()
+            guard let self, self.settings.pauseOnUserInput, !self.overlay.isExplaining else { return false }
+            return self.agent.userTookOver()
         }
         activity.onUserIdle = { [weak self] in
             guard let self, self.agent.phase == .paused else { return }

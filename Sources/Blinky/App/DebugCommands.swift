@@ -179,7 +179,10 @@ enum TaskRunner {
             print("          stopped by \(reason)")
         }
         activity.onDoubleEscape = { stopByUser("double Escape") }
-        activity.onUserTakeover = { stopByUser("mouse or keyboard input") }
+        activity.onUserTakeover = {
+            stopByUser("mouse or keyboard input")
+            return false
+        }
         defer { activity.stop() }
 
         var wasBusy = false
