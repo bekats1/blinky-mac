@@ -397,9 +397,6 @@ final class ActionExecutor: ActionExecuting {
             guard unknown.isEmpty else {
                 throw ExecutorError.failed("unknown key " + unknown.map { "\"\($0)\"" }.joined(separator: ", "))
             }
-            if let prompt = Self.guardedShortcutPrompt(for: combos) {
-                try await requireExactApproval(prompt, generation: gen)
-            }
             await prepareKeyboard()
             try await ensureKeyboardTarget()
             try Task.checkCancellation()
@@ -981,32 +978,36 @@ final class ActionExecutor: ActionExecuting {
     }
 
     /// Presses `combos` in order, checking the live target (`checkLiveKeyTarget`) right before each
-    /// unmodified Return or Space, after the keys before it have been pressed.
+    /// unmodified Return or Space, after the keys before it have been pressed. A guarded shortcut asks right before it
+    /// too, each for itself, about the app that is in front by then.
     private func pressCheckingLiveTargets(_ combos: [KeyCombo], generation gen: Int) async throws {
         var pending: [KeyCombo] = []
-        // A shortcut with a question of its own ("Empty the Trash") has been approved already.
-        let isApproved = Self.guardedShortcutPrompt(for: combos) != nil
-        var mayDelete = isApproved
+        /// Presses what is waiting, so that a check sees where it led.
+        func pressPending() async throws {
+            guard !pending.isEmpty else { return }
+            await input.press(pending)
+            pending.removeAll()
+            await settle(Self.keySettle)
+            try Task.checkCancellation()
+        }
+        var mayDelete = false
         for combo in LiveKeyCheck.singlePresses(combos, frontBundleID: NSWorkspace.shared.frontmostApplication?.bundleIdentifier) {
-            if !LiveKeyCheck.deletes(combo) {
-                mayDelete = isApproved // It may have moved the focus.
+            if Self.guardedShortcuts.contains(where: { $0.matches(combo) }) { try await pressPending() }
+            let front = NSWorkspace.shared.frontmostApplication
+            if let prompt = Self.guardedShortcutPrompt(for: combo, bundleID: front?.bundleIdentifier, appName: front?.localizedName) {
+                try await requireExactApproval(prompt, generation: gen)
+                await prepareKeyboard() // a question takes the keyboard
+                try Task.checkCancellation()
+                mayDelete = false
+            } else if !LiveKeyCheck.deletes(combo) {
+                mayDelete = false // It may have moved the focus.
             } else if !mayDelete {
-                if !pending.isEmpty {
-                    await input.press(pending)
-                    pending.removeAll()
-                    await settle(Self.keySettle)
-                    try Task.checkCancellation()
-                }
+                try await pressPending()
                 try await checkDeletion(generation: gen)
                 mayDelete = true // One question for "delete delete".
             }
-            if LiveKeyCheck.isGuarded(combo, frontBundleID: NSWorkspace.shared.frontmostApplication?.bundleIdentifier) {
-                if !pending.isEmpty {
-                    await input.press(pending)
-                    pending.removeAll()
-                    await settle(Self.keySettle) // let the focus follow the keys before reading it
-                    try Task.checkCancellation()
-                }
+            if LiveKeyCheck.isGuarded(combo, frontBundleID: front?.bundleIdentifier) {
+                try await pressPending()
                 if combo == KeyCombo(key: "return"), try await submitTypedAddress(nil, generation: gen) { continue }
                 try await checkLiveKeyTarget(combo.key, generation: gen)
             }
@@ -1378,6 +1379,8 @@ final class ActionExecutor: ActionExecuting {
         let finderOnly: Bool
         /// "{app}" is replaced with the frontmost app's name.
         let prompt: String
+
+        func matches(_ combo: KeyCombo) -> Bool { key == combo.key && modifiers == combo.checkedModifiers }
     }
 
     private static let guardedShortcuts: [GuardedShortcut] = [
@@ -1395,18 +1398,9 @@ final class ActionExecutor: ActionExecuting {
                         prompt: "Empty the Trash without asking (⌥⇧⌘⌫)?"),
     ]
 
-    /// The confirmation prompt for the first guarded shortcut in `combos`, if any.
-    static func guardedShortcutPrompt(for combos: [KeyCombo]) -> String? {
-        let frontmost = NSWorkspace.shared.frontmostApplication
-        let inFinder = frontmost?.bundleIdentifier == "com.apple.finder"
-        for combo in combos {
-            let modifiers = combo.checkedModifiers
-            guard let shortcut = guardedShortcuts.first(where: {
-                $0.key == combo.key && $0.modifiers == modifiers && (!$0.finderOnly || inFinder)
-            }) else { continue }
-            return shortcut.prompt.replacingOccurrences(of: "{app}", with: frontmost?.localizedName ?? "the app")
-        }
-        return nil
+    /// The confirmation prompt for a guarded shortcut pressed in this app, if `combo` is one.
+    static func guardedShortcutPrompt(for combo: KeyCombo, bundleID: String?, appName: String?) -> String? {
+        guardedShortcuts.first { $0.matches(combo) && (!$0.finderOnly || bundleID == "com.apple.finder") }?.prompt.replacingOccurrences(of: "{app}", with: appName ?? "the app")
     }
 }
 
