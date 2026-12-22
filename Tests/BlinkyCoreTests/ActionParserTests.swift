@@ -355,4 +355,29 @@ final class ActionParserTests: XCTestCase {
         parser.reset()
         XCTAssertEqual(parser.feed("done\n"), [.action(.done)])
     }
+
+    func testOutOfRangeNumbersDoNotCrash() {
+        // Each of these used to trap the whole app.
+        for line in ["wait inf", "wait nan", "wait 1e19", "wait 1e300s", "click 1e300,5", "click nan,nan",
+                     "click inf,3", "scroll down -9223372036854775808", "scroll down 9223372036854775807"] {
+            let result = ActionParser.parse(line: line)
+            if case let .action(a)? = result { _ = a.shortDescription }
+        }
+        XCTAssertEqual(action("scroll down -9223372036854775808"), action("scroll down 100"))
+        XCTAssertEqual(action("wait 1e19"), action("wait 99s"), "clamped like any long wait")
+    }
+
+    func testUnquotedOpenWithNewTab() {
+        XCTAssertEqual(action("open https://x.com new"), .open("https://x.com", inNewTab: true))
+        XCTAssertEqual(action("open x.com new tab"), .open("x.com", inNewTab: true))
+        XCTAssertEqual(action("open Whats New"), .open("Whats New", inNewTab: false))
+    }
+
+    func testStreamingParserStillSplitsLinesAcrossChunks() {
+        var parser = StreamingActionParser()
+        XCTAssertTrue(parser.feed("wait 2").isEmpty)
+        XCTAssertTrue(parser.feed("00").isEmpty)
+        XCTAssertEqual(parser.feed("\nwait 1s\nwa").count, 2)
+        XCTAssertEqual(parser.feed("it 3\n").count, 1)
+    }
 }

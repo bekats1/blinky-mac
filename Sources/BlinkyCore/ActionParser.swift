@@ -126,11 +126,17 @@ public enum ActionParser {
                sentenceStarters.contains(next.text.lowercased()) {
                 return .prose(line) // "Open the settings app to change it."
             }
-            guard let target = cursor.restAsString(), !target.isEmpty else {
+            guard var target = cursor.restAsString(), !target.isEmpty else {
                 return .invalid(line: line, reason: "open needs an app name or URL: open \"Safari\"")
             }
             // open "https://…" new / new tab
-            let isNew = cursor.peek().map { !$0.quoted && $0.text.lowercased() == "new" } ?? false
+            var isNew = cursor.peek().map { !$0.quoted && $0.text.lowercased() == "new" } ?? false
+            // Unquoted, the rest of the line is the target: `open x.com new tab`. Only a URL-like target, so
+            // an app whose name ends in "New" stays whole.
+            for suffix in [" new tab", " new"] where !isNew && target.lowercased().hasSuffix(suffix) {
+                let url = String(target.dropLast(suffix.count))
+                if url.contains("."), !url.contains(" ") { target = url; isNew = true }
+            }
             return .action(.open(target, inNewTab: isNew))
 
         case "window":
@@ -292,7 +298,7 @@ public enum ActionParser {
             }
         }
         if let direction {
-            amount = numbers.first.map(abs) ?? 5
+            amount = numbers.first.map { Int(min($0.magnitude, 100)) } ?? 5 // magnitude: abs(Int.min) traps
             let a = min(amount ?? 5, 100)
             switch direction {
             case "up": dy = -a
@@ -593,9 +599,10 @@ public enum ActionParser {
                     index += 1
                 }
             }
-            guard let v = value else { return nil }
+            guard let v = value, v.isFinite else { return nil }
             index += 1
-            return Int((unitSeconds ? v * 1000 : v).rounded())
+            let day = 86_400_000.0 // Beyond a day is a mistake, and Int(1e19) traps.
+            return Int(max(-day, min(day, unitSeconds ? v * 1000 : v)).rounded())
         }
 
         /// The remaining text: the first quoted token if it comes next, otherwise the raw rest of the line
@@ -688,7 +695,8 @@ public enum ActionParser {
             let cleaned = s.trimmingCharacters(in: CharacterSet(charactersIn: "@()[]"))
             return cleaned.split(separator: ",", omittingEmptySubsequences: true).compactMap { part -> CGFloat? in
                 let p = part.trimmingCharacters(in: CharacterSet(charactersIn: " ;)("))
-                return Double(p).map { CGFloat($0) }
+                // Far outside any screen, or nan/inf, would trap later in Int(x.rounded()).
+                return Double(p).flatMap { $0.isFinite && abs($0) <= 100_000 ? CGFloat($0) : nil }
             }
         }
     }
@@ -712,6 +720,9 @@ public struct StreamingActionParser: Sendable {
     /// Feed a text delta; returns results for every line completed by it.
     public mutating func feed(_ chunk: String) -> [ParseResult] {
         buffer += chunk
+        // The buffer holds no newline before this chunk, so a chunk without one completes nothing: skipping
+        // the scan keeps a long line from being rescanned on every delta.
+        guard chunk.contains(where: \.isNewline) else { return [] }
         var results: [ParseResult] = []
         while let nl = buffer.firstIndex(where: { $0.isNewline }) {
             let line = String(buffer[..<nl])
