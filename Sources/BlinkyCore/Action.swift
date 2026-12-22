@@ -30,6 +30,9 @@ public struct KeyCombo: Equatable, Sendable {
         self.repeatCount = max(1, repeatCount)
     }
 
+    /// The modifiers as the safety checks compare them. Apps take fn+⌘Q for ⌘Q, so fn doesn't make it another shortcut.
+    public var checkedModifiers: Set<KeyModifier> { Set(modifiers).subtracting([.function]) }
+
     public var displayName: String {
         let mods = modifiers.map { m -> String in
             switch m {

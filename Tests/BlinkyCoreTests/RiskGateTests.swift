@@ -80,6 +80,15 @@ final class RiskGateTests: XCTestCase {
         XCTAssertNil(RiskGate.question(for: .key([KeyCombo(modifiers: [.command], key: "t")]), screen: notes, openedApp: nil))
     }
 
+    func testFnDoesNotMakeItAnotherShortcut() {
+        let slack = screen(app: "Slack", bundleID: "com.tinyspeck.slackmacgap")
+        for (modifiers, key) in [([.function], "return"), ([.function, .command], "return")] as [([KeyModifier], String)] {
+            XCTAssertNotNil(RiskGate.question(for: .key([KeyCombo(modifiers: modifiers, key: key)]), screen: slack, openedApp: nil))
+        }
+        XCTAssertNotNil(RiskGate.question(for: .key([KeyCombo(modifiers: [.function, .command, .shift], key: "d")]), screen: screen(), openedApp: nil))
+        XCTAssertTrue(LiveKeyCheck.isGuarded(KeyCombo(modifiers: [.function], key: "return")))
+    }
+
     // MARK: Gaps closed after comparing with another implementation
 
     func testInvisibleCharactersDontHideARiskyLabel() {

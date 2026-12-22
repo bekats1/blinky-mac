@@ -1370,11 +1370,11 @@ final class ActionExecutor: ActionExecuting {
     ]
 
     /// The confirmation prompt for the first guarded shortcut in `combos`, if any.
-    private static func guardedShortcutPrompt(for combos: [KeyCombo]) -> String? {
+    static func guardedShortcutPrompt(for combos: [KeyCombo]) -> String? {
         let frontmost = NSWorkspace.shared.frontmostApplication
         let inFinder = frontmost?.bundleIdentifier == "com.apple.finder"
         for combo in combos {
-            let modifiers = Set(combo.modifiers)
+            let modifiers = combo.checkedModifiers
             guard let shortcut = guardedShortcuts.first(where: {
                 $0.key == combo.key && $0.modifiers == modifiers && (!$0.finderOnly || inFinder)
             }) else { continue }

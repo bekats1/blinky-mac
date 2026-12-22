@@ -84,7 +84,7 @@ enum RiskGate {
                 return RiskQuestion(text: "Press Return in \(appName)? It runs the command.", waiverWords: [])
             }
             for combo in combos where combo.key == "return" || combo.key == "keypadenter" {
-                let modifiers = Set(combo.modifiers)
+                let modifiers = combo.checkedModifiers
                 if modifiers.contains(.command) || modifiers.contains(.control) {
                     let shortcut = KeyCombo(modifiers: combo.modifiers, key: "Return").displayName
                     return RiskQuestion(text: "Press \(shortcut) in \(appName)? It usually sends or submits.", waiverWords: ["send"])
@@ -94,7 +94,7 @@ enum RiskGate {
                 }
             }
             let inMail = openedApp.map { normalizedAppName($0) == "mail" } ?? (screen?.bundleID == "com.apple.mail")
-            if inMail, combos.contains(where: { $0.key == "d" && Set($0.modifiers) == [.command, .shift] }) {
+            if inMail, combos.contains(where: { $0.key == "d" && $0.checkedModifiers == [.command, .shift] }) {
                 return RiskQuestion(text: "Send the message (⇧⌘D)?", waiverWords: ["send"])
             }
             return nil
@@ -432,7 +432,7 @@ public enum LiveKeyCheck {
     /// Return, keypad Enter or Space without modifiers: keys that press a button. In a terminal, every key that
     /// runs the typed line.
     public static func isGuarded(_ combo: KeyCombo, frontBundleID: String? = nil) -> Bool {
-        (combo.modifiers.isEmpty && ["return", "keypadenter", "space"].contains(combo.key))
+        (combo.checkedModifiers.isEmpty && ["return", "keypadenter", "space"].contains(combo.key))
             || (RiskGate.isTerminal(bundleID: frontBundleID) && RiskGate.runsLine(combo))
     }
 
