@@ -129,10 +129,35 @@ final class RiskGateTests: XCTestCase {
                      "diskutil eraseDisk APFS X disk2"] {
             XCTAssertNotNil(RiskGate.question(for: .type(text), screen: terminal, openedApp: nil), text)
         }
-        for text in ["ls -la\n", "rmdir old", "echo pseudo sudoku", "git push\n", "curl https://example.com -o page.html\n"] {
+        for text in ["ls -la", "rmdir old", "echo pseudo sudoku", "git push", "curl https://example.com -o page.html"] {
             XCTAssertNil(RiskGate.question(for: .type(text), screen: terminal, openedApp: nil), text)
         }
         XCTAssertEqual(RiskGate.dangerousShellText("cd ~\nrm -rf build\nls"), "rm -rf build")
+    }
+
+    func testRunningAnythingInATerminalAsks() {
+        let terminal = screen(app: "Terminal", bundleID: "com.apple.Terminal")
+        let enter = KeyCombo(key: "return")
+        // None of these is on the list of dangerous commands, or the command was typed in two parts.
+        for text in ["/bin/rm -R ~\n", "find ~ -delete\n", "m -rf ~\n", "ls\n"] {
+            let question = RiskGate.riskQuestion(for: .type(text), screen: terminal, openedApp: nil)
+            XCTAssertEqual(question?.text.hasSuffix("in Terminal? Return runs the command."), true, text)
+            XCTAssertEqual(question.map { RiskGate.covers("Run the tests?", $0) }, false, "only Blinky's own question shows the command")
+        }
+        for combo in [enter, KeyCombo(modifiers: [.shift], key: "return"), KeyCombo(modifiers: [.control], key: "m")] {
+            XCTAssertEqual(RiskGate.question(for: .key([combo]), screen: terminal, openedApp: nil),
+                           "Press Return in Terminal? It runs the command.")
+            XCTAssertTrue(LiveKeyCheck.isGuarded(combo, frontBundleID: "com.googlecode.iterm2"))
+        }
+        XCTAssertNil(RiskGate.question(for: .key([KeyCombo(key: "tab")]), screen: terminal, openedApp: nil))
+        XCTAssertNotNil(RiskGate.question(for: .type("ls\n"), screen: screen(), openedApp: "iTerm"))
+        // Whatever the model called the app, the one in front counts when the key is pressed.
+        let live = LiveKeyCheck.appQuestion(key: "return", bundleID: "com.apple.Terminal", appName: "Terminal")
+        XCTAssertEqual(live?.isCovered(byConfirm: "Type “ls ⏎ ” in Terminal? Return runs the command."), true, "asked once")
+        XCTAssertEqual(live?.isCovered(byConfirm: "Press Return in com.apple.Terminal? It runs the command."), true)
+        XCTAssertEqual(live?.isCovered(byConfirm: "Run the tests?"), false)
+        XCTAssertNil(LiveKeyCheck.appQuestion(key: "space", bundleID: "com.apple.Terminal", appName: "Terminal"))
+        XCTAssertNil(LiveKeyCheck.appQuestion(key: "return", bundleID: "com.apple.Notes", appName: "Notes"))
     }
 
     func testLabelChangesThatMatter() {

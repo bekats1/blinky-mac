@@ -973,7 +973,7 @@ final class ActionExecutor: ActionExecuting {
                 try await checkDeletion(generation: gen)
                 mayDelete = true // One question for "delete delete".
             }
-            if LiveKeyCheck.isGuarded(combo) {
+            if LiveKeyCheck.isGuarded(combo, frontBundleID: NSWorkspace.shared.frontmostApplication?.bundleIdentifier) {
                 if !pending.isEmpty {
                     await input.press(pending)
                     pending.removeAll()
@@ -1009,10 +1009,14 @@ final class ActionExecutor: ActionExecuting {
     /// window's default button. A target that can't be read asks nothing here (the gate's check stands),
     /// and an approved `confirm` or identical question right before covers it.
     private func checkLiveKeyTarget(_ key: String, generation gen: Int) async throws {
-        guard let target = await ActuationAX.keyTarget(for: key) else { return }
+        let front = NSWorkspace.shared.frontmostApplication
+        let appName = front?.localizedName ?? "the app"
+        var found = LiveKeyCheck.appQuestion(key: key, bundleID: front?.bundleIdentifier, appName: appName)
+        if found == nil, let target = await ActuationAX.keyTarget(for: key) {
+            found = LiveKeyCheck.question(key: key, target: target, appName: appName)
+        }
         try Task.checkCancellation()
-        let appName = NSWorkspace.shared.frontmostApplication?.localizedName ?? "the app"
-        guard let question = LiveKeyCheck.question(key: key, target: target, appName: appName) else { return }
+        guard let question = found else { return }
         if let confirm = precedingConfirm, question.isCovered(byConfirm: confirm) { return }
         // A guarded shortcut just approved covers the default button it brings up when its executor-written
         // prompt names it ("Empty the Trash (⇧⌘⌫)?" then Return on Finder's “Empty Trash”). Used up here: one

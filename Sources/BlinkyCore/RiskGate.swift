@@ -5,7 +5,7 @@ import Foundation
 /// anything outward-facing or destructive, and when that line is missing the agent loop asks the
 /// user itself. Covers clicking a Send / Delete / Buy-style button or a button that accepts a warning
 /// dialog, ⌘Return (send or submit in most apps), ⇧⌘D in Mail, and Return or a `\n` in a messaging
-/// app, where Return sends. Right before a Return or Space, the executor checks again what it would
+/// app, where Return sends, or in a terminal, where it runs the command. Right before a Return or Space, the executor checks again what it would
 /// press live, and before Delete whether it would remove more than text (`LiveKeyCheck`).
 ///
 /// Labels are matched in English only; this backs up the model's own `confirm`, it doesn't replace it.
@@ -58,14 +58,18 @@ enum RiskGate {
                 return RiskQuestion(text: "Type “\(command.truncatedForDisplay(40))” in \(appName)? It can change or delete files.",
                                     waiverWords: [])
             }
-            guard text.contains(where: \.isNewline), isMessagingApp(screen: screen, openedApp: openedApp) else { return nil }
+            guard text.contains(where: \.isNewline) else { return nil }
+            if isTerminal(screen: screen, openedApp: openedApp) {
+                return RiskQuestion(text: "Type “\(text.truncatedForDisplay(160))” in \(appName)? Return runs the command.", waiverWords: [])
+            }
+            guard isMessagingApp(screen: screen, openedApp: openedApp) else { return nil }
             return RiskQuestion(text: "Type “\(text.truncatedForDisplay(40))” in \(appName)? Return sends the message.",
                                 waiverWords: ["send"])
 
         case let .key(combos):
             // Return or Space on a focused Send / Delete button presses it. This judges the screen the model
             // saw; the executor checks the live focus and the default button again right before the key.
-            if let screen, openedApp == nil, combos.contains(where: LiveKeyCheck.isGuarded),
+            if let screen, openedApp == nil, combos.contains(where: { LiveKeyCheck.isGuarded($0) }),
                let focused = screen.elements.first(where: \.focused) {
                 if let label = riskyLabel(focused) {
                     return RiskQuestion(text: "Press “\(label)” in \(screen.appName)? It's the focused button.",
@@ -75,6 +79,9 @@ enum RiskGate {
                     return RiskQuestion(text: "Press “\(ObservationFormatter.clean(focused.label, max: 40))” in \(screen.appName)? The dialog says “\(warning)”.",
                                         waiverWords: [])
                 }
+            }
+            if isTerminal(screen: screen, openedApp: openedApp), combos.contains(where: runsLine) {
+                return RiskQuestion(text: "Press Return in \(appName)? It runs the command.", waiverWords: [])
             }
             for combo in combos where combo.key == "return" || combo.key == "keypadenter" {
                 let modifiers = Set(combo.modifiers)
@@ -296,6 +303,29 @@ enum RiskGate {
             || messagingAppNames.contains(normalizedAppName(screen.appName))
     }
 
+    // MARK: Terminals (Return runs what is typed)
+
+    private static let terminalBundleIDs: Set<String> = [
+        "com.apple.Terminal", "com.googlecode.iterm2", "dev.warp.Warp-Stable", "com.mitchellh.ghostty",
+        "net.kovidgoyal.kitty", "org.alacritty", "com.github.wez.wezterm",
+    ]
+
+    private static let terminalAppNames: Set<String> = [
+        "terminal", "iterm", "iterm2", "warp", "ghostty", "kitty", "alacritty", "wezterm",
+    ]
+
+    static func isTerminal(bundleID: String?) -> Bool { bundleID.map(terminalBundleIDs.contains) ?? false }
+
+    static func isTerminal(screen: ScreenObservation?, openedApp: String?) -> Bool {
+        if let openedApp { return terminalAppNames.contains(normalizedAppName(openedApp)) }
+        return isTerminal(bundleID: screen?.bundleID)
+    }
+
+    /// Return with any modifiers, and ⌃M and ⌃J, which send a terminal the same character.
+    static func runsLine(_ combo: KeyCombo) -> Bool {
+        ["return", "keypadenter"].contains(combo.key) || (combo.modifiers.contains(.control) && ["m", "j"].contains(combo.key))
+    }
+
     private static func normalizedAppName(_ name: String) -> String {
         var n = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if n.hasSuffix(".app") { n.removeLast(4) }
@@ -395,9 +425,19 @@ public enum LiveKeyCheck {
         }
     }
 
-    /// Return, keypad Enter or Space without modifiers: keys that press a button.
-    public static func isGuarded(_ combo: KeyCombo) -> Bool {
-        combo.modifiers.isEmpty && ["return", "keypadenter", "space"].contains(combo.key)
+    /// Return, keypad Enter or Space without modifiers: keys that press a button. In a terminal, every key that
+    /// runs the typed line.
+    public static func isGuarded(_ combo: KeyCombo, frontBundleID: String? = nil) -> Bool {
+        (combo.modifiers.isEmpty && ["return", "keypadenter", "space"].contains(combo.key))
+            || (RiskGate.isTerminal(bundleID: frontBundleID) && RiskGate.runsLine(combo))
+    }
+
+    /// The question for a key that does something in this app whatever has the focus, asked of the app really in
+    /// front: the risk gate only knows the name the model opened it by. Covered by the gate's own question, which
+    /// says that Return runs the command; a model-written `confirm` doesn't say that.
+    public static func appQuestion(key: String, bundleID: String?, appName: String) -> Question? {
+        guard key != "space", RiskGate.isTerminal(bundleID: bundleID) else { return nil }
+        return Question(text: "Press Return in \(appName)? It runs the command.", waiverWords: ["return", "runs", "command"])
     }
 
     /// Delete or Forward Delete, also with modifiers (⌘⌫ deletes an email or a file).

@@ -155,6 +155,8 @@ final class ReplyLanguageTests: XCTestCase {
             RiskGate.question(for: click(2), screen: mail, openedApp: nil),
             RiskGate.question(for: .drag(from: .element(1), to: .element(3)), screen: mail, openedApp: nil),
             RiskGate.question(for: .type("rm -rf ~/Documents\n"), screen: screen("Terminal", "com.apple.Terminal"), openedApp: nil),
+            RiskGate.question(for: .type("ls\n"), screen: screen("Terminal", "com.apple.Terminal"), openedApp: nil),
+            RiskGate.question(for: enter, screen: screen("Terminal", "com.apple.Terminal"), openedApp: nil),
             RiskGate.question(for: .type("hi\n"), screen: chat, openedApp: nil),
             RiskGate.question(for: enter, screen: chat, openedApp: nil),
             RiskGate.question(for: enter, screen: screen("Notes", nil, [element(1, "Send", focused: true)]), openedApp: nil),
