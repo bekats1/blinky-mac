@@ -212,8 +212,8 @@ public final class AgentController: ActionExecutorDelegate {
     public var onTaskEnded: ([String]) -> Void = { _ in }
     /// The last task stopped for something only the user can do in an app, such as entering a password.
     public private(set) var isWaitingForUser = false
-    /// What the user has said in the tasks he remembers.
-    public var recentWords: String { memory.words }
+    /// What the user said in this task.
+    public var requestWords: String { memory.words }
     /// What it remembers having done in the latest task.
     var recentDeeds: [String] { memory.entries.last?.did ?? [] }
     /// What the model was last told about them in this conversation.

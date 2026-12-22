@@ -105,7 +105,8 @@ struct ConversationMemory {
     mutating func modelForgot() { for index in entries.indices { entries[index].isKnown = false } }
     mutating func modelWasTold() { for index in entries.indices { entries[index].isKnown = true } }
     mutating func forget() { entries = [] }
-    var words: String { entries.flatMap(\.requests).joined(separator: "\n") }
+    /// What the user asked for in the latest task.
+    var words: String { entries.last?.requests.joined(separator: "\n") ?? "" }
 
     /// What the model doesn't know yet, for the first message of the open task. "" if it knows everything.
     func news(now: Date) -> String {

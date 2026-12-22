@@ -10,8 +10,8 @@ final class SelfControl {
     private let hasVoiceKey: () -> Bool
     private let loadVoices: () async -> [BlinkyVoice.Voice]
     private let keeper: MemoryKeeper
-    /// What the user has said lately.
-    var recentWords: () -> String = { "" }
+    /// What the user said in this task.
+    var requestWords: () -> String = { "" }
     var onForgetEverything: () -> Void = {}
     /// He sounds different now (the app lets him say something).
     var onVoiceChanged: () -> Void = {}
@@ -243,7 +243,7 @@ final class SelfControl {
         guard text.count <= 200 else { throw WidgetProblem("that is too long to remember: at most 200 characters") }
         var fact: UserMemory.Fact?
         // In the user's own words it is what they asked for. If it isn't, the screen may have talked the model into it.
-        return Change(old: "", new: text, isSame: keeper.knows(text), question: UserMemory.isFrom(recentWords(), text) ? nil : SelfQuestion.about(text),
+        return Change(old: "", new: text, isSame: keeper.knows(text), question: UserMemory.isFrom(requestWords(), text) ? nil : SelfQuestion.about(text),
                       apply: { fact = keeper.add(text, kind: kind) }, undo: { if let fact { keeper.forget(fact.id) } })
     }
 

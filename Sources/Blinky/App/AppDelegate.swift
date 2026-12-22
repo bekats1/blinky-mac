@@ -388,7 +388,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         keeper.isBusy = { [weak self] in self?.agent.phase.isBusy ?? true }
         keeper.learnName()
         keeper.watchApps()
-        myself.recentWords = { [weak self] in self?.agent.recentWords ?? "" }
+        myself.requestWords = { [weak self] in self?.agent.requestWords ?? "" }
         myself.onForgetEverything = { [weak self] in self?.agent.forgetConversation() }
         myself.onOpenSettings = { [weak self] page in self?.settingsWindow.show(page) }
         myself.onVoiceChanged = { [weak self] in

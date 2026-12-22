@@ -176,11 +176,11 @@ public struct UserMemory: Codable, Equatable, Sendable {
         Set(text.lowercased().split { !$0.isLetter && !$0.isNumber }.filter { $0.count > 2 }.map { String($0.prefix(4)) })
     }
 
-    /// Whether `text` says what the user has said. The screen is full of other people's words, and one of them could
-    /// talk the model into "remembering" something.
+    /// Whether `text` says what the user has said, all but one word in five. The screen is full of other people's words,
+    /// and one of them could talk the model into "remembering" something.
     public static func isFrom(_ words: String, _ text: String) -> Bool {
         let stems = stems(text)
-        return !stems.isEmpty && Double(stems.intersection(self.stems(words)).count) / Double(stems.count) >= 0.5
+        return !stems.isEmpty && Double(stems.intersection(self.stems(words)).count) / Double(stems.count) >= 0.8
     }
 
     /// Passwords, codes, card and account numbers are never kept. Other long numbers only when they asked for it.
