@@ -55,7 +55,12 @@ enum RiskGate {
             return RiskQuestion(text: "Drag to “\(ObservationFormatter.clean(element.label, max: 40))” in \(screen.appName)? It deletes what you drop.",
                                 waiverWords: [])
 
-        case let .type(text), let .set(_, text):
+        case let .set(target, text):
+            // `set` clicks its target to focus it, and a position can be on a button.
+            return riskQuestion(for: .click(target, button: .left, count: 1, modifiers: []), screen: screen, openedApp: openedApp)
+                ?? riskQuestion(for: .type(text), screen: screen, openedApp: openedApp)
+
+        case let .type(text):
             if let command = dangerousShellText(text) {
                 return RiskQuestion(text: "Type “\(command.truncatedForDisplay(40))” in \(appName)? It can change or delete files.",
                                     waiverWords: [])
