@@ -33,6 +33,8 @@ public enum OpenCodeTurnSignal: Sendable, Equatable {
 /// model's reasoning (a "reasoning" part) arrive through the same events.
 public struct OpenCodeTurnReader {
     public let sessionID: String
+    /// Messages of earlier turns. An aborted run can still send the rest of its reply, which is not this turn's.
+    private var earlier: Set<String>
     private var assistantMessages: Set<String> = []
     private var userMessages: Set<String> = []
     private var partTypes: [String: String] = [:]
@@ -43,9 +45,13 @@ public struct OpenCodeTurnReader {
     private var pending: [String: [(messageID: String, text: String)]] = [:]
     private var reportedUsage: Set<String> = []
 
-    public init(sessionID: String) {
+    public init(sessionID: String, earlier: Set<String> = []) {
         self.sessionID = sessionID
+        self.earlier = earlier
     }
+
+    /// Every message seen so far: what is `earlier` for the next turn.
+    var messages: Set<String> { earlier.union(assistantMessages).union(userMessages) }
 
     /// Decodes one SSE line (`data: {...}`); other lines (comments, `event:`, blank) give nothing.
     public mutating func read(line: String) -> [OpenCodeTurnSignal] {
@@ -108,11 +114,15 @@ public struct OpenCodeTurnReader {
 
     private func isAssistant(_ messageID: String) -> Bool {
         // A part of a message whose role is not known yet counts as the reply unless it is the user's.
-        assistantMessages.contains(messageID) || !userMessages.contains(messageID)
+        !earlier.contains(messageID) && !userMessages.contains(messageID)
     }
 
     private mutating func messageUpdated(_ info: [String: Any]) -> [OpenCodeTurnSignal] {
-        guard let id = info["id"] as? String else { return [] }
+        guard let id = info["id"] as? String, !earlier.contains(id) else { return [] }
+        if let prompt = info["parentID"] as? String, earlier.contains(prompt) {
+            earlier.insert(id)
+            return []
+        }
         if info["role"] as? String == "user" {
             userMessages.insert(id)
             return []

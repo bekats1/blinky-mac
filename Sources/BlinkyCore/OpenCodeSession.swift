@@ -33,7 +33,13 @@ public final class OpenCodeSession: ClaudeSessioning {
     private var generation: UInt64 = 0
 
     private var queue: [QueuedTurn] = []
-    private var active: ActiveTurn?
+    private var active: ActiveTurn? {
+        didSet { if let oldValue { earlierMessages.formUnion(oldValue.reader.messages) } }
+    }
+    /// Messages of the turns that are over (see `OpenCodeTurnReader`).
+    /// shortcut: a prompt aborted before OpenCode announced it isn't among them if the next turn starts first; send
+    /// our own `messageID` once that can be tried against a running OpenCode.
+    private var earlierMessages: Set<String> = []
     private var nextTurnID: UInt64 = 0
     private var outbox: [ClaudeEvent] = []
     private var isFlushing = false
@@ -61,10 +67,10 @@ public final class OpenCodeSession: ClaudeSessioning {
         /// Tools the model tried to call this turn (each one rejected).
         var rejectedTools: [String] = []
 
-        init(id: UInt64, config: HTTPModelConfig, sessionID: String) {
+        init(id: UInt64, config: HTTPModelConfig, reader: OpenCodeTurnReader) {
             self.id = id
             self.config = config
-            self.reader = OpenCodeTurnReader(sessionID: sessionID)
+            self.reader = reader
         }
 
         var durationMs: Int { HTTPModelSession.milliseconds(startedAt.duration(to: .now)) }
@@ -273,11 +279,12 @@ public final class OpenCodeSession: ClaudeSessioning {
         guard let turn = active else {
             // A tool request after its turn ended (failed, interrupted): reject it anyway, or OpenCode's session
             // waits for an answer forever and later prompts queue behind it.
-            if let sessionID, line.contains("permission") {
-                var reader = OpenCodeTurnReader(sessionID: sessionID)
+            if let sessionID, line.contains("permission") || line.contains("message.updated") {
+                var reader = OpenCodeTurnReader(sessionID: sessionID, earlier: earlierMessages)
                 for case let .permissionAsked(requestID, _) in reader.read(line: line) {
                     rejectPermission(requestID, sessionID: sessionID, withMessage: false)
                 }
+                earlierMessages = reader.messages
             }
             return
         }
@@ -350,7 +357,7 @@ public final class OpenCodeSession: ClaudeSessioning {
     }
 
     private func begin(_ next: QueuedTurn, config: HTTPModelConfig, server: OpenCodeServerProcess, sessionID: String) {
-        let turn = ActiveTurn(id: next.id, config: config, sessionID: sessionID)
+        let turn = ActiveTurn(id: next.id, config: config, reader: OpenCodeTurnReader(sessionID: sessionID, earlier: earlierMessages))
         active = turn
         var parts: [[String: Any]] = []
         if let image = next.imageJPEG, config.sendsImages {

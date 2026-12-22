@@ -39,6 +39,28 @@ final class OpenCodeTests: XCTestCase {
         XCTAssertEqual(all.last, .idle)
     }
 
+    func testTheRestOfAnAbortedReplyIsNotThisTurns() {
+        func message(_ id: String, _ role: String, parent: String? = nil, _ more: [String: Any] = [:]) -> String {
+            var info: [String: Any] = ["id": id, "role": role, "sessionID": sid].merging(more) { $1 }
+            info["parentID"] = parent
+            return line("message.updated", ["sessionID": sid, "info": info])
+        }
+        func reply(_ messageID: String, _ text: String) -> String {
+            line("message.part.updated", ["sessionID": sid, "part": ["id": "prt_" + messageID, "type": "text", "messageID": messageID, "text": text]])
+        }
+        var aborted = OpenCodeTurnReader(sessionID: sid)
+        _ = aborted.read(line: message("msg_u1", "user"))
+        _ = aborted.read(line: message("msg_a1", "assistant", parent: "msg_u1"))
+        var reader = OpenCodeTurnReader(sessionID: sid, earlier: aborted.messages)
+        XCTAssertEqual(reader.read(line: reply("msg_a1", "click #7\n")), [])
+        XCTAssertEqual(reader.read(line: message("msg_a2", "assistant", parent: "msg_u1", ["time": ["completed": 2], "error": ["name": "APIError"]])), [],
+                       "a reply first heard of now, to the earlier prompt")
+        XCTAssertEqual(reader.read(line: reply("msg_a2", "key return\n")), [])
+        _ = reader.read(line: message("msg_u2", "user"))
+        _ = reader.read(line: message("msg_a3", "assistant", parent: "msg_u2"))
+        XCTAssertEqual(text(reader.read(line: reply("msg_a3", "open Notes\n"))), "open Notes\n")
+    }
+
     func testOtherSessionsAreIgnored() {
         var reader = OpenCodeTurnReader(sessionID: sid)
         XCTAssertEqual(reader.read(line: line("session.status", ["sessionID": "ses_other", "status": ["type": "idle"]])), [])
