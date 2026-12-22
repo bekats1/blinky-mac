@@ -269,13 +269,15 @@ final class SelfControl {
         let language = s.voiceAccuracy == .elevenLabs ? (s.scribeLanguage == .auto ? "detect" : "\(s.scribeLanguage)") : s.voiceLocale.isEmpty ? "system" : s.voiceLocale
         let others = models().flatMap(\.choices).filter { ModelChoice.apiPreset(for: $0.id) != nil }.prefix(8).map(\.id)
         let shortcut = [HotKeyPreset.controlOptionSpace: "ctrl+opt+space", .controlSpace: "ctrl+space", .optionSpace: "opt+space", .commandShiftSpace: "cmd+shift+space"][s.hotKey] ?? ""
+        // Voice names come from the ElevenLabs library and locales/model ids from settings: not our text.
+        let clean = { ObservationFormatter.clean($0, max: 60) }
         return """
-        voice \(voiceName(s.blinkyVoice))\(gender), speed \(String(format: "%.2f", s.blinkyVoiceSpeed)), talk \(on(s.speakReplies))
-        model \(s.model) (\(Self.name(of: s.model)))\(s.apiPreset == nil ? ", thinking \(s.effort)" : "")\(others.isEmpty ? "" : "; also set up: " + others.joined(separator: ", "))
-        listener \(listener), language \(language), pause \(String(format: "%.2f", s.voiceCommitPause)), wake \(on(s.wakesByVoice)), shortcut \(shortcut), type-shortcut \(s.typingKey.words)
+        voice \(clean(voiceName(s.blinkyVoice)))\(gender), speed \(String(format: "%.2f", s.blinkyVoiceSpeed)), talk \(on(s.speakReplies))
+        model \(clean(s.model)) (\(Self.name(of: s.model)))\(s.apiPreset == nil ? ", thinking \(s.effort)" : "")\(others.isEmpty ? "" : "; also set up: " + others.joined(separator: ", "))
+        listener \(listener), language \(clean(language)), pause \(String(format: "%.2f", s.voiceCommitPause)), wake \(on(s.wakesByVoice)), shortcut \(shortcut), type-shortcut \(s.typingKey.words)
         open-early \(on(s.opensWhileTalking)), start-early \(on(s.worksWhileTalking)), think-ahead \(on(s.thinksAhead)), instant \(on(s.instantCommands)), drawings \(on(s.keepAnnotations))
         mouse \(s.mouseSpeed.rawValue), steps \(s.maxStepsPerTask), screenshots \(s.screenshotPolicy.rawValue)
-        city \(s.weatherCity.isEmpty ? "here" : ObservationFormatter.clean(s.weatherCity, max: 60)), temperature \(s.temperatureUnit.rawValue), learning \(on(s.learnsAboutUser))
+        city \(s.weatherCity.isEmpty ? "here" : clean(s.weatherCity)), temperature \(s.temperatureUnit.rawValue), learning \(on(s.learnsAboutUser))
         """
     }
 }

@@ -185,4 +185,11 @@ final class OpenCodeTests: XCTestCase {
         // Ordinary lines are untouched.
         XCTAssertNil(ActionParser.toolCallMarkup("type \"a < b\""))
     }
+
+    func testErrorTextIsBoundedAndDropsHTML() {
+        let long = String(repeating: "x", count: 5_000)
+        XCTAssertLessThanOrEqual(OpenCodeTurnReader.message(of: ["data": ["message": long]]).count, 240)
+        let html = OpenCodeTurnReader.message(of: ["name": "ProviderError", "data": ["message": "<!DOCTYPE html><html>…"]])
+        XCTAssertEqual(html, "ProviderError")
+    }
 }

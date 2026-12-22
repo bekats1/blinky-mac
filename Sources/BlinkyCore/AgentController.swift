@@ -1965,9 +1965,10 @@ public final class AgentController: ActionExecutorDelegate {
         }
         if turn.firstActionMs == nil { turn.firstActionMs = Self.elapsedMilliseconds(since: turn.sentAt) }
         // The prompt asks for `confirm` right before anything outward-facing or destructive; when the
-        // model left it out, or its confirm names something else, ask the user anyway.
+        // model left it out, or its confirm names something else, ask the user anyway. A confirm over 200
+        // characters scrolls in the bubble, so the words that matter could sit out of sight: it covers nothing.
         if let question = RiskGate.riskQuestion(for: action, screen: screenForGate, openedApp: turn.openedApp),
-           !(turn.lastConfirm.map { RiskGate.covers($0, question) } ?? false) {
+           !(turn.lastConfirm.map { $0.count <= 200 && RiskGate.covers($0, question) } ?? false) {
             executor.enqueue(.confirm(question.text))
         }
         switch action {
