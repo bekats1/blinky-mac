@@ -1362,6 +1362,21 @@ final class AgentControllerTests: XCTestCase {
         XCTAssertEqual(session.sent.count, 2)
     }
 
+    func testTakeoverEndsACommandTheModelNeverHeardOf() async {
+        settings.instantCommands = true
+        controller.submit("open Safari", source: .voice)
+        XCTAssertEqual(controller.phase, .acting)
+        controller.userTookOver()
+        XCTAssertEqual(controller.phase, .idle)
+        XCTAssertFalse(executor.isPaused)
+        controller.submit("გახსენი ფიგმა", source: .voice, early: EarlyOpenings(isAll: true, count: 1, opened: Task { ["Figma"] }))
+        controller.userTookOver()
+        controller.userResumed()
+        await settle()
+        XCTAssertEqual(controller.phase, .idle)
+        XCTAssertTrue(session.sent.isEmpty, "nothing to carry on with")
+    }
+
     func testTakeoverIgnoredWhenIdle() {
         controller.userTookOver()
         XCTAssertFalse(executor.isPaused)

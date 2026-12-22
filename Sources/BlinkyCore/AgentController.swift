@@ -33,6 +33,8 @@ public final class AgentController: ActionExecutorDelegate {
     // MARK: Task state
 
     private var generation = 0
+    /// The generation of a command that runs without the model, if one does.
+    private var quickGeneration: Int?
     private var stepCount = 0
     private var formatRetries = 0
     /// Progress tracking within a task: the screen the last commands acted on, those commands, and how many
@@ -652,6 +654,7 @@ public final class AgentController: ActionExecutorDelegate {
         generation += 1
         cancelLook()
         let gen = generation
+        quickGeneration = gen
         resetProgressTracking()
         clearSteer()
         remember(words)
@@ -892,6 +895,8 @@ public final class AgentController: ActionExecutorDelegate {
         stopDictating()
         // Nothing is running, and the next message comes with a fresh look anyway.
         guard live?.isWaiting != true, !isHeldForCorrection else { return }
+        // The model never heard of it, so it could not carry on.
+        if quickGeneration == generation { return stop() }
         generation += 1
         cancelLook()
         executor.cancelAll()
@@ -1085,6 +1090,7 @@ public final class AgentController: ActionExecutorDelegate {
         generation += 1
         cancelLook()
         let gen = generation
+        quickGeneration = gen
         resetProgressTracking()
         clearSteer()
         phaseBeforeConfirm = nil
@@ -1130,6 +1136,7 @@ public final class AgentController: ActionExecutorDelegate {
         generation += 1
         cancelLook()
         let gen = generation
+        quickGeneration = gen
         lastInstantScroll = nil
         earlyCommand = nil
         remember(instruction)
