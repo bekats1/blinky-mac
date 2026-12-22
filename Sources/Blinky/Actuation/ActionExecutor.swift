@@ -938,7 +938,7 @@ final class ActionExecutor: ActionExecuting {
         addFeedback(message)
     }
 
-    /// Types `text` in parts that end after a run of Tabs or Returns, because those keys can move
+    /// Types `text` in parts that end after a run of Tabs or a Return, because those keys can move
     /// focus (from a user name to a password field, say). The caller has checked `firstField`, where
     /// the first part goes; before each later part the new focus is announced and checked the same
     /// way, so `type "name\tpassword"` can't skip the password question.
@@ -969,7 +969,7 @@ final class ActionExecutor: ActionExecuting {
                     await prepareKeyboard()
                     try Task.checkCancellation()
                 }
-                if part[newline...].count == 1, try await submitTypedAddress(before.isEmpty ? nil : before, generation: gen) { continue }
+                if try await submitTypedAddress(before.isEmpty ? nil : before, generation: gen) { continue }
                 try await checkLiveKeyTarget("return", generation: gen)
                 await input.type(String(part[newline...]))
             } else {
@@ -986,7 +986,7 @@ final class ActionExecutor: ActionExecuting {
         // A shortcut with a question of its own ("Empty the Trash") has been approved already.
         let isApproved = Self.guardedShortcutPrompt(for: combos) != nil
         var mayDelete = isApproved
-        for combo in combos {
+        for combo in LiveKeyCheck.singlePresses(combos, frontBundleID: NSWorkspace.shared.frontmostApplication?.bundleIdentifier) {
             if !LiveKeyCheck.deletes(combo) {
                 mayDelete = isApproved // It may have moved the focus.
             } else if !mayDelete {
@@ -1077,19 +1077,18 @@ final class ActionExecutor: ActionExecuting {
         return field
     }
 
-    /// Splits text after each run of Tabs and Returns: `"user\tpass\n"` → `["user\t", "pass\n"]`.
-    private static func focusParts(of text: String) -> [String] {
+    /// Splits text after each run of Tabs and after every Return, because a Return can bring up what the next one
+    /// answers: `"user\tpass\n\n"` → `["user\t", "pass\n", "\n"]`.
+    static func focusParts(of text: String) -> [String] {
         var parts: [String] = []
         var current = ""
-        var endsWithKey = false
         for character in text {
-            let isKey = character == "\t" || character == "\n" || character == "\r" || character == "\r\n"
-            if !isKey, endsWithKey {
+            let last = current.last
+            if last == "\n" || last == "\r" || last == "\r\n" || (last == "\t" && !["\t", "\n", "\r", "\r\n"].contains(character)) {
                 parts.append(current)
                 current = ""
             }
             current.append(character)
-            endsWithKey = isKey
         }
         if !current.isEmpty { parts.append(current) }
         return parts

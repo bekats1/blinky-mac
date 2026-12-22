@@ -453,6 +453,14 @@ public enum LiveKeyCheck {
             || (RiskGate.isTerminal(bundleID: frontBundleID) && RiskGate.runsLine(combo))
     }
 
+    /// `combos` with a repeated guarded key (`return*3`) written out, so that each press is checked.
+    public static func singlePresses(_ combos: [KeyCombo], frontBundleID: String?) -> [KeyCombo] {
+        combos.flatMap { combo in
+            isGuarded(combo, frontBundleID: frontBundleID)
+                ? Array(repeating: KeyCombo(modifiers: combo.modifiers, key: combo.key), count: combo.repeatCount) : [combo]
+        }
+    }
+
     /// The question for a key that does something in this app whatever has the focus, asked of the app really in
     /// front: the risk gate only knows the name the model opened it by. For a terminal it is covered by the gate's own
     /// question, which says that Return runs the command; a model-written `confirm` doesn't say that.
