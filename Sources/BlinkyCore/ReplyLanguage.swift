@@ -137,6 +137,8 @@ enum GeorgianQuestion {
          ["დავაჭირო „", .part(2), "“-ს? პროგრამა: ", .part(1), "."]),
         (#"Press Return in (.*)\? It clicks “(.*)”, and the dialog says “(.*)”\."#,
          ["დავაჭირო „", .part(2), "“-ს? პროგრამა: ", .part(1), ". ეკრანზე წერია: „", .part(3), "“."]),
+        (#"Press Return in (.*)\? It can submit the form with “(.*)”\."#,
+         ["დავაჭირო Return-ს? პროგრამა: ", .part(1), ". ამან შეიძლება ფორმა გაგზავნოს ღილაკით „", .part(2), "“."]),
         (#"Press Return in (.*)\? It sends the message\."#, ["გავაგზავნო შეტყობინება? პროგრამა: ", .part(1), "."]),
         (#"Press “(.*)” in (.*)\? It's the focused button\."#, ["დავაჭირო „", .part(1), "“-ს? პროგრამა: ", .part(2), "."]),
         (#"Press “(.*)” in (.*)\? The dialog says “(.*)”\."#,

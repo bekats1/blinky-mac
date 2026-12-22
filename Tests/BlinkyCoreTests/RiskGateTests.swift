@@ -337,6 +337,22 @@ final class RiskGateTests: XCTestCase {
                      "a field's placeholder is not a button")
     }
 
+    func testReturnInAWebFormWithAPayButtonAsks() {
+        let page = screen(app: "Safari", bundleID: "com.apple.Safari", [element(1, "Log out"), element(2, "Pay now")])
+        func question(_ focused: UIElementInfo?, on page: ScreenObservation, front: String? = "com.apple.Safari") -> LiveKeyCheck.Question? {
+            LiveKeyCheck.formQuestion(focused: focused, screen: page, frontBundleID: front, appName: "Safari")
+        }
+        let amount = live("AXTextField", "Amount")
+        XCTAssertEqual(question(amount, on: page)?.text, "Press Return in Safari? It can submit the form with “Pay now”.")
+        XCTAssertEqual(question(amount, on: page)?.isCovered(byConfirm: "Pay $20 to Nino?"), true)
+        XCTAssertNil(question(live("AXTextField", "Search the shop"), on: page))
+        XCTAssertNil(question(live("AXTextArea", "Comment"), on: page), "Return is a new line there")
+        XCTAssertNil(question(live("AXComboBox", "To recipients"), on: page), "Return picks a suggestion")
+        XCTAssertNil(question(amount, on: screen(app: "Safari", bundleID: "com.apple.Safari", [element(1, "Log out"), element(2, "Sign in")])))
+        XCTAssertNil(question(amount, on: page, front: "com.apple.Notes"), "another app is in front by now")
+        XCTAssertNotEqual(GeorgianQuestion.text(for: question(amount, on: page)!.text), question(amount, on: page)!.text)
+    }
+
     func testATypedSpaceOnAButtonIsAPress() {
         XCTAssertTrue(LiveKeyCheck.typingPresses(" ", role: "AXButton"))
         XCTAssertTrue(LiveKeyCheck.typingPresses("x ", role: nil), "nothing known about the focus")

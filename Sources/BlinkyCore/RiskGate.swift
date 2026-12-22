@@ -453,6 +453,22 @@ public enum LiveKeyCheck {
             || (RiskGate.isTerminal(bundleID: frontBundleID) && RiskGate.runsLine(combo))
     }
 
+    /// First words of the buttons that submit a form with consequences.
+    private static let submitWords: Set<String> = [
+        "send", "post", "publish", "submit", "reply", "tweet", "buy", "purchase", "pay", "place", "order", "checkout", "check",
+        "proceed", "transfer",
+    ]
+
+    /// The question for Return in a one-line field of a web page, where it submits the form. A page doesn't say by which
+    /// button, so any such button in sight counts. Not in a search field, nor a combo box, where Return picks a suggestion.
+    public static func formQuestion(focused: UIElementInfo?, screen: ScreenObservation?, frontBundleID: String?, appName: String) -> Question? {
+        guard let focused, focused.role == "AXTextField", focused.subrole != "AXSearchField", !RiskGate.words(focused.label).contains("search"),
+              let screen, let frontBundleID, screen.bundleID == frontBundleID, KnownApps.browserBundleIDs.contains(frontBundleID),
+              let label = screen.elements.lazy.filter({ $0.role == "AXButton" }).compactMap(RiskGate.riskyLabel)
+                  .first(where: { RiskGate.words($0).first.map(submitWords.contains) == true }) else { return nil }
+        return Question(text: "Press Return in \(appName)? It can submit the form with “\(label)”.", waiverWords: RiskGate.waiverWords(label))
+    }
+
     /// Whether typing `text` can press a button: with no text field focused, a space in it does.
     public static func typingPresses(_ text: String, role: String?) -> Bool {
         text.contains(" ") && !editsText(role: role, length: nil)

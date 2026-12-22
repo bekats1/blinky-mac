@@ -1041,6 +1041,10 @@ final class ActionExecutor: ActionExecuting {
         var found = LiveKeyCheck.appQuestion(key: key, bundleID: front?.bundleIdentifier, appName: appName)
         if found == nil, let target = await ActuationAX.keyTarget(for: key) {
             found = LiveKeyCheck.question(key: key, target: target, appName: appName)
+            if found == nil, key != "space" {
+                found = LiveKeyCheck.formQuestion(focused: target.focused, screen: resolver.lastObservation,
+                                                  frontBundleID: front?.bundleIdentifier, appName: appName)
+            }
         }
         try Task.checkCancellation()
         guard let question = found else { return }
