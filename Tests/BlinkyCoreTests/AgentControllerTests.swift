@@ -107,6 +107,18 @@ final class AgentControllerTests: XCTestCase {
         XCTAssertEqual(ui.tasks, ["open Safari"])
     }
 
+    func testApprovalsEndWithTheirTask() async {
+        settings.instantCommands = true
+        controller.submit("open Safari", source: .voice)
+        await waitUntil("quick command") { controller.phase == .idle && executor.forgotApprovals == 1 }
+        controller.submit("clean up my desktop", source: .voice)
+        await waitUntil("model task") { session.sent.count == 1 }
+        XCTAssertEqual(executor.forgotApprovals, 2)
+        session.reply("click #1\n")
+        await waitUntil("next step") { session.sent.count == 2 }
+        XCTAssertEqual(executor.forgotApprovals, 2, "kept for the rest of the task")
+    }
+
     func testARequestThatOnlyOpenedSomethingNeedsNoModel() async {
         controller.submit("გახსენი ფიგმა", source: .voice, early: EarlyOpenings(isAll: true, count: 1, opened: Task { ["Figma"] }))
         XCTAssertEqual(controller.phase, .acting)

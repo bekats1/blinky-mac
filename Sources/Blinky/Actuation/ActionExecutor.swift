@@ -70,7 +70,8 @@ final class ActionExecutor: ActionExecuting {
     private var precedingConfirm: String?
     /// Password fields the user approved typing into, each approval for that field only.
     private var approvedPasswordFields: [(element: AXUIElement, uptime: TimeInterval)] = []
-    /// The last approved guarded-shortcut or `open` prompt, cleared by any other approval.
+    /// The last approved guarded-shortcut or `open` prompt, cleared by any other approval. It covers the default button
+    /// that the step brings up, once.
     private var lastExactApproval: (prompt: String, uptime: TimeInterval)?
     /// Drops the rest of the batch after a failure or a "no", until `takeFeedback` or `cancelAll`.
     private var batchDrop = BatchDrop()
@@ -96,7 +97,7 @@ final class ActionExecutor: ActionExecuting {
 
     private static let logger = Logger(subsystem: "app.blinky", category: "executor")
     /// How long an approval stays usable (a `confirm` for the next action, a password approval for
-    /// its field, an exact prompt for an identical repeat).
+    /// its field, a guarded shortcut for the button it brings up).
     private static let approvalWindow: TimeInterval = 15
     private static let maxFeedbackItems = 20
     private static let maxWait = 15_000
@@ -176,14 +177,18 @@ final class ActionExecutor: ActionExecuting {
         actionIsConfirmed = false
         approvedConfirmText = nil
         precedingConfirm = nil
-        approvedPasswordFields.removeAll()
-        lastExactApproval = nil
+        forgetApprovals()
         openedAppPID = nil
         waitingAddress = nil
         openedPage = nil
         addressBarAskedAt = nil
         resumePauseWaiters() // a paused (now stale) worker wakes up and exits
         resumeDrainWaiters()
+    }
+
+    func forgetApprovals() {
+        approvedPasswordFields.removeAll()
+        lastExactApproval = nil
     }
 
     func takeFeedback() -> [String] {
@@ -1327,13 +1332,9 @@ final class ActionExecutor: ActionExecuting {
     }
 
     /// Asks with an executor-written prompt naming the exact step (a guarded shortcut, or an
-    /// `open` that could run something). Only the same prompt approved just before, with no other
-    /// approval in between, skips the question; a model-written `confirm` never does.
+    /// `open` that could run something). Always asks: the same words can mean another file or email by now, and a
+    /// model-written `confirm` never counts.
     private func requireExactApproval(_ prompt: String, generation gen: Int) async throws {
-        if let last = lastExactApproval, last.prompt == prompt,
-           ProcessInfo.processInfo.systemUptime - last.uptime < Self.approvalWindow {
-            return
-        }
         try await askUser(prompt, generation: gen)
         lastExactApproval = (prompt: prompt, uptime: ProcessInfo.processInfo.systemUptime)
     }

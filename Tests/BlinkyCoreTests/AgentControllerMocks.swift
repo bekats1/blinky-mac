@@ -218,6 +218,9 @@ final class MockExecutor: ActionExecuting {
         }
     }
 
+    private(set) var forgotApprovals = 0
+    func forgetApprovals() { forgotApprovals += 1 }
+
     func cancelAll() {
         cancelCount += 1
         queue.removeAll()

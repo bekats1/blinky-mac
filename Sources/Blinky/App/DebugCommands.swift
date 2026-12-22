@@ -259,6 +259,7 @@ final class PrintingExecutorProxy: ActionExecuting, ActionExecutorDelegate {
     func enqueue(_ action: Action) { inner.enqueue(action) }
     func drain() async { await inner.drain() }
     func cancelAll() { inner.cancelAll() }
+    func forgetApprovals() { inner.forgetApprovals() }
     func takeFeedback() -> [String] { inner.takeFeedback() }
 
     private var elapsed: String {

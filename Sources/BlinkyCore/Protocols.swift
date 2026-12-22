@@ -192,6 +192,8 @@ public protocol ActionExecuting: AnyObject {
     func drain() async
     /// Drops queued actions and abandons the one in flight as soon as possible.
     func cancelAll()
+    /// A new task begins: what the user approved in the last one doesn't count for it.
+    func forgetApprovals()
     /// Results and errors since the last call, for the next `<screen>`'s feedback section.
     func takeFeedback() -> [String]
     /// The pid of the app the batch's last `open` brought (or was bringing) to the front, until
@@ -204,6 +206,7 @@ public protocol ActionExecuting: AnyObject {
 }
 
 extension ActionExecuting {
+    public func forgetApprovals() {}
     public var openedAppPID: Int32? { nil }
     public var mayHaveUnfinishedStep: Bool { false }
     public func unfinishedStep() async -> UnfinishedStep? { nil }

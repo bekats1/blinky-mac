@@ -1093,6 +1093,7 @@ public final class AgentController: ActionExecutorDelegate {
         earlyCommand = nil
         // Ends any dropping left from a task that ended on a failure, so these commands run.
         _ = executor.takeFeedback()
+        executor.forgetApprovals()
         ui.agentTaskStarted(instruction)
         phase = .acting
         for action in actions {
@@ -1200,6 +1201,7 @@ public final class AgentController: ActionExecutorDelegate {
         phaseBeforeConfirm = nil
         taskAwaitsCLI = false
         executor.isPaused = false
+        executor.forgetApprovals()
         unsentTaskInstruction = instruction
         earlyOpenings = early
     }
