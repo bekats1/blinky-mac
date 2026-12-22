@@ -126,6 +126,8 @@ enum RiskGate {
     /// not cover "Delete account", and "Delete the draft?" doesn't either).
     static func covers(_ confirmText: String, _ question: RiskQuestion) -> Bool {
         var named = Set(words(confirmText))
+        // The gate's own words: "It sends the message."
+        if named.contains("sends") { named.insert("send") }
         // Blinky asks in Georgian when he is spoken to in it: every form of "to send" has this stem
         // (გავაგზავნო, გავუგზავნო, გაგზავნა), and so does the noun "parcel" (გზავნილი), which isn't one.
         if named.contains(where: { $0.contains("გზავნ") && !$0.hasPrefix("გზავნილ") }) { named.insert("send") }
@@ -296,10 +298,12 @@ enum RiskGate {
         "messenger", "line", "wechat", "skype",
     ]
 
+    static func isMessagingApp(bundleID: String?) -> Bool { bundleID.map(messagingBundleIDs.contains) ?? false }
+
     static func isMessagingApp(screen: ScreenObservation?, openedApp: String?) -> Bool {
         if let openedApp { return messagingAppNames.contains(normalizedAppName(openedApp)) }
         guard let screen else { return false }
-        return screen.bundleID.map { messagingBundleIDs.contains($0) } ?? false
+        return isMessagingApp(bundleID: screen.bundleID)
             || messagingAppNames.contains(normalizedAppName(screen.appName))
     }
 
@@ -433,11 +437,15 @@ public enum LiveKeyCheck {
     }
 
     /// The question for a key that does something in this app whatever has the focus, asked of the app really in
-    /// front: the risk gate only knows the name the model opened it by. Covered by the gate's own question, which
-    /// says that Return runs the command; a model-written `confirm` doesn't say that.
+    /// front: the risk gate only knows the name the model opened it by. For a terminal it is covered by the gate's own
+    /// question, which says that Return runs the command; a model-written `confirm` doesn't say that.
     public static func appQuestion(key: String, bundleID: String?, appName: String) -> Question? {
-        guard key != "space", RiskGate.isTerminal(bundleID: bundleID) else { return nil }
-        return Question(text: "Press Return in \(appName)? It runs the command.", waiverWords: ["return", "runs", "command"])
+        guard key != "space" else { return nil }
+        if RiskGate.isTerminal(bundleID: bundleID) {
+            return Question(text: "Press Return in \(appName)? It runs the command.", waiverWords: ["return", "runs", "command"])
+        }
+        guard RiskGate.isMessagingApp(bundleID: bundleID) else { return nil }
+        return Question(text: "Press Return in \(appName)? It sends the message.", waiverWords: ["send"])
     }
 
     /// Delete or Forward Delete, also with modifiers (⌘⌫ deletes an email or a file).

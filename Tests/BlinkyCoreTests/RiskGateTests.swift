@@ -160,6 +160,23 @@ final class RiskGateTests: XCTestCase {
         XCTAssertNil(LiveKeyCheck.appQuestion(key: "return", bundleID: "com.apple.Notes", appName: "Notes"))
     }
 
+    func testReturnSendsInTheAppInFrontWhateverTheModelCalledIt() {
+        let notes = screen(app: "Notes", bundleID: "com.apple.Notes")
+        let enter = Action.key([KeyCombo(key: "return")])
+        // The gate only has the name in the `open` line to go by.
+        for name in ["com.apple.MobileSMS", "/System/Applications/Messages.app", "Message"] {
+            XCTAssertNil(RiskGate.question(for: enter, screen: notes, openedApp: name), name)
+        }
+        let live = LiveKeyCheck.appQuestion(key: "return", bundleID: "com.apple.MobileSMS", appName: "Messages")
+        XCTAssertEqual(live?.text, "Press Return in Messages? It sends the message.")
+        // Asked once: by the gate, or in the model's own words.
+        for asked in ["Type “hi ⏎ ” in Messages? Return sends the message.", "Press Return in com.apple.MobileSMS? It sends the message.",
+                      "Send “hi” to Nino?"] {
+            XCTAssertEqual(live?.isCovered(byConfirm: asked), true, asked)
+        }
+        XCTAssertEqual(live?.isCovered(byConfirm: "Open Messages?"), false)
+    }
+
     func testLabelChangesThatMatter() {
         XCTAssertTrue(ElementCheck.labelChangeMatters(role: "AXButton", old: "Cancel", new: "Delete"))
         XCTAssertTrue(ElementCheck.labelChangeMatters(role: "AXButton", old: "Save Draft", new: "Send"))
