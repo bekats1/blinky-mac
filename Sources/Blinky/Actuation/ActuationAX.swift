@@ -431,6 +431,11 @@ extension ActuationAX {
 
     private static func readKeyTarget(_ context: FocusContext, key: String) -> LiveKeyCheck.Target? {
         let budget = ReadBudget(nanoseconds: keyTargetBudget)
+        // An open menu takes Return and Space, whatever has the focus.
+        if let app = focusedApplication(frontmostPID: context.frontmostPID), pid(of: app) != context.ownPID,
+           let item = highlightedMenuItem(of: app, budget: budget).flatMap(buttonInfo) {
+            return LiveKeyCheck.Target(focused: item, defaultButton: nil)
+        }
         var focused: UIElementInfo?
         var container: AXUIElement?
         switch lookUpFocus(context, timeout: queryTimeout) {
@@ -465,6 +470,64 @@ extension ActuationAX {
             target.containerText = containerText(container, budget: budget)
         }
         return target
+    }
+
+    /// The highlighted item of the app's open menu, in its innermost open submenu.
+    private static func highlightedMenuItem(of app: AXUIElement, budget: ReadBudget) -> AXUIElement? {
+        // A context menu is a child of the app; a menu of the menu bar hangs on its highlighted title.
+        var menu = openMenu(in: app, budget: budget) ?? attributeElement(app, kAXMenuBarAttribute)
+        var item: AXUIElement?
+        while let open = menu, !budget.isSpent, let selected = children(of: open, kAXSelectedChildrenAttribute, max: 1).first {
+            item = selected
+            menu = openMenu(in: selected, budget: budget)
+        }
+        return item
+    }
+
+    /// The menu among `element`'s children. A closed one has no size.
+    private static func openMenu(in element: AXUIElement, budget: ReadBudget) -> AXUIElement? {
+        children(of: element, kAXChildrenAttribute, max: 32).first { child in
+            guard !budget.isSpent, stringAttribute(child, kAXRoleAttribute) == kAXMenuRole,
+                  case .frame(let frame) = currentFrame(of: child) else { return false }
+            return frame.height > 0
+        }
+    }
+
+    private static func children(of element: AXUIElement, _ attribute: String, max: CFIndex) -> [AXUIElement] {
+        AXUIElementSetMessagingTimeout(element, queryTimeout)
+        var array: CFArray?
+        guard AXUIElementCopyAttributeValues(element, attribute as CFString, 0, max, &array) == .success else { return [] }
+        return (array as? [AnyObject] ?? []).compactMap(axElement)
+    }
+
+    /// The button, link or menu item at `point`, read now; nil when there is none there, it can't be read or it is Blinky's.
+    static func control(at point: CGPoint) async -> UIElementInfo? {
+        await Task.detached(priority: .userInitiated) { readControl(at: point) }.value
+    }
+
+    private static func readControl(at point: CGPoint) -> UIElementInfo? {
+        let budget = ReadBudget(nanoseconds: keyTargetBudget)
+        let systemWide = AXUIElementCreateSystemWide()
+        AXUIElementSetMessagingTimeout(systemWide, queryTimeout)
+        var hitRef: AXUIElement?
+        guard AXUIElementCopyElementAtPosition(systemWide, Float(point.x), Float(point.y), &hitRef) == .success,
+              let hit = hitRef, pid(of: hit) != ProcessInfo.processInfo.processIdentifier else { return nil }
+        // Web pages answer with the text or icon inside the button.
+        var current = hit
+        for _ in 0..<6 {
+            guard !budget.isSpent, let read = readFocusedForKeys(current) else { return nil }
+            if LiveKeyCheck.isPressed(role: read.info.role) {
+                var info = read.info
+                if info.label.isEmpty { info.label = stringAttribute(hit, kAXValueAttribute) ?? "" }
+                if let top = read.topLevel, LiveKeyCheck.needsContainerText(key: "space", focused: info, defaultButton: nil) {
+                    info.dialog = containerText(top, budget: budget)
+                }
+                return info
+            }
+            guard let parent = attributeElement(current, kAXParentAttribute) else { return nil }
+            current = parent
+        }
+        return nil
     }
 
     /// The focused element as the key check sees it, and its top-level element (window or sheet).

@@ -339,7 +339,7 @@ final class ActionExecutor: ActionExecuting {
         case let .click(target, button, count, modifiers):
             let mods = modifiers.isEmpty ? "" : " with " + KeyCombo(modifiers: modifiers, key: "").displayName
             announce(action, "\(Self.clickVerb(button: button, count: count)) \(phrase(for: target))\(mods)")
-            try await click(resolveEnabled(target), button: button, count: count, modifiers: modifiers)
+            try await click(resolveEnabled(target), button: button, count: count, modifiers: modifiers, generation: gen)
 
         case .move(let target):
             announce(action, "Move to \(phrase(for: target))")
@@ -352,6 +352,7 @@ final class ActionExecutor: ActionExecuting {
             announce(action, "Drag \(phrase(for: from)) to \(phrase(for: to))")
             let start = try resolve(from)
             let end = try resolve(to)
+            try await checkPoint(start, generation: gen) // Let go on the same button, a drag is a click.
             try await withPointerPassThrough(at: [start.point, end.point]) {
                 await glide(to: start.point)
                 try Task.checkCancellation()
@@ -489,7 +490,9 @@ final class ActionExecutor: ActionExecuting {
 
     // MARK: - Pointer actions
 
-    private func click(_ target: ResolvedTarget, button: MouseButton, count: Int, modifiers: [KeyModifier]) async throws {
+    private func click(_ target: ResolvedTarget, button: MouseButton, count: Int, modifiers: [KeyModifier],
+                       generation gen: Int) async throws {
+        if button == .left { try await checkPoint(target, generation: gen) }
         try await withPointerPassThrough(at: [target.point]) {
             await glide(to: target.point)
             try Task.checkCancellation()
@@ -511,6 +514,23 @@ final class ActionExecutor: ActionExecuting {
             overlay.showClickRipple(at: target.point)
             await settle(Self.clickSettle)
         }
+    }
+
+    /// Asks before pressing at a bare position when what is there now sends, buys or deletes, or accepts a warning. The
+    /// risk gate judged the screen the model saw, not a menu or dialog that came up since. The question may close that
+    /// menu, so the spot is read again after it.
+    private func checkPoint(_ target: ResolvedTarget, generation gen: Int) async throws {
+        guard target.element == nil, let control = await ActuationAX.control(at: target.point) else { return }
+        try Task.checkCancellation()
+        let appName = NSWorkspace.shared.frontmostApplication?.localizedName ?? "the app"
+        guard let question = LiveKeyCheck.clickQuestion(control, appName: appName) else { return }
+        if let confirm = precedingConfirm, question.isCovered(byConfirm: confirm) { return }
+        try await askUser(question.text, generation: gen)
+        lastExactApproval = nil
+        guard await ActuationAX.control(at: target.point)?.label == control.label else {
+            throw ExecutorError.failed("“\(control.label.truncatedForDisplay(30))” is no longer there; look again")
+        }
+        try Task.checkCancellation()
     }
 
     /// Focuses the target, checks that the focus landed on it, selects all, then types the text
@@ -536,6 +556,7 @@ final class ActionExecutor: ActionExecuting {
         if !knownSecure, let focused = await focusWithoutClicking(resolved) {
             field = focused
         } else {
+            try await checkPoint(resolved, generation: gen)
             try await withPointerPassThrough(at: [resolved.point]) {
                 await glide(to: resolved.point)
                 try Task.checkCancellation()

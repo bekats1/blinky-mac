@@ -429,6 +429,16 @@ public enum LiveKeyCheck {
         }
     }
 
+    /// Whether a click on an element of this role presses something.
+    public static func isPressed(role: String) -> Bool { RiskGate.committingRoles.contains(role) }
+
+    /// The question before clicking `element`, found under the pointer just now: the one the risk gate asks about it.
+    public static func clickQuestion(_ element: UIElementInfo, appName: String) -> Question? {
+        let screen = ScreenObservation(appName: appName, canvas: Canvas(displayFrame: .zero, size: .zero), elements: [element])
+        let click = Action.click(.element(element.id), button: .left, count: 1, modifiers: [])
+        return RiskGate.riskQuestion(for: click, screen: screen, openedApp: nil).map { Question(text: $0.text, waiverWords: $0.waiverWords) }
+    }
+
     /// Return, keypad Enter or Space without modifiers: keys that press a button. In a terminal, every key that
     /// runs the typed line.
     public static func isGuarded(_ combo: KeyCombo, frontBundleID: String? = nil) -> Bool {

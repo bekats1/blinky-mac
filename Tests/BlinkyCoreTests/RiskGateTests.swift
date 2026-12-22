@@ -319,6 +319,19 @@ final class RiskGateTests: XCTestCase {
                      "a field's placeholder is not a button")
     }
 
+    func testWhatIsUnderThePointerIsJudgedLikeAButtonOnTheScreen() {
+        let delete = LiveKeyCheck.clickQuestion(live("AXMenuItem", "Delete Conversation…"), appName: "Messages")
+        XCTAssertEqual(delete?.text, "Click “Delete Conversation…” in Messages?")
+        XCTAssertEqual(delete?.isCovered(byConfirm: "Delete the conversation with Sam?"), true)
+        XCTAssertEqual(delete?.isCovered(byConfirm: "Open the menu?"), false)
+        var ok = live("AXButton", "OK")
+        XCTAssertNil(LiveKeyCheck.clickQuestion(ok, appName: "Finder"))
+        ok.dialog = "Delete 3 items? This cannot be undone."
+        XCTAssertNotNil(LiveKeyCheck.clickQuestion(ok, appName: "Finder"))
+        XCTAssertNil(LiveKeyCheck.clickQuestion(live("AXMenuItem", "Copy"), appName: "Finder"))
+        XCTAssertFalse(LiveKeyCheck.isPressed(role: "AXStaticText"))
+    }
+
     func testLiveKeyCheckReadsTextsOnlyWhenTheyMatter() {
         XCTAssertTrue(LiveKeyCheck.needsContainerText(key: "return", focused: live("AXTextField", "Name"),
                                                       defaultButton: live("AXButton", "OK")))
