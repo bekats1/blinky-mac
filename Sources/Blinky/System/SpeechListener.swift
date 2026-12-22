@@ -92,6 +92,16 @@ final class SpeechListener: SpeechListening {
         }
     }
 
+    /// Blinky reads out a question, which the user may answer meanwhile. Some of the words are his own then, so they
+    /// go to `onPartial` and are never sent.
+    private(set) var hearsHimself = false
+
+    /// From now until `dropWords()`, everything heard only answers the question he is reading out.
+    func hearAnswerOverHim() {
+        hearsHimself = true
+        isHeld = false
+    }
+
     private enum Tuning {
         static let engineRestartAttempts = 4
         static let engineRestartDelay: Duration = .milliseconds(300)
@@ -226,6 +236,7 @@ final class SpeechListener: SpeechListening {
         startToken &+= 1
         guard isListening else { return }
         isListening = false
+        hearsHimself = false
 
         for timer in [commitTimer, engineRestartTimer] { timer?.cancel() }
         commitTimer = nil
@@ -251,7 +262,7 @@ final class SpeechListener: SpeechListening {
     /// Stops listening, first sending whatever was heard but not yet committed. Use this when
     /// the user turns the microphone off, so words spoken just before aren't lost.
     func stopAndCommit() {
-        let pending = isListening ? uncommittedText : ""
+        let pending = isListening && !hearsHimself ? uncommittedText : ""
         if !pending.isEmpty, let scribe = recognizer as? ScribeSpeechEngine {
             // Ask for Scribe's final text before stopping; the engine stays connected until it arrives.
             let final = scribe.commitUtterance()
@@ -386,9 +397,25 @@ final class SpeechListener: SpeechListening {
         if normalized.isEmpty {
             commitTimer?.cancel()
             commitTimer = nil
-        } else {
+        } else if !hearsHimself {
             scheduleCommit()
         }
+    }
+
+    /// Forgets what was heard and not sent yet, and starts on the next words. Returns Scribe's final text of it.
+    @discardableResult
+    func dropWords() -> Task<String?, Never>? {
+        let hadWords = !lastDeliveredPartial.isEmpty, wasReported = hadWords && !hearsHimself
+        hearsHimself = false
+        // Without any sound Scribe may leave a commit unanswered, and reports no words until it gives up on it.
+        guard isListening, hadWords || heardVoice(within: 60) else { return nil }
+        _ = recorder?.takeUtterance()
+        resetTranscript()
+        let scribe = recognizer as? ScribeSpeechEngine
+        if scribe == nil { recognizer?.startNextUtterance() }
+        let final = scribe?.commitUtterance()
+        if wasReported { onPartial?("") }
+        return final
     }
 
     // MARK: - Commit
@@ -411,9 +438,9 @@ final class SpeechListener: SpeechListening {
     }
 
     /// A voice was heard a moment ago; its words may still be on their way.
-    var isHearingSpeech: Bool {
-        audioSink?.heardVoice(within: Tuning.voiceHoldWindow) ?? false
-    }
+    var isHearingSpeech: Bool { heardVoice(within: Tuning.voiceHoldWindow) }
+
+    func heardVoice(within interval: TimeInterval) -> Bool { audioSink?.heardVoice(within: interval) ?? false }
 
     /// The user paused: send what they said and start listening for the next part right away.
     private func commitUncommittedText() {
@@ -510,7 +537,7 @@ final class SpeechListener: SpeechListening {
     }
 
     private func deliverLevel(_ level: Float) {
-        guard isListening, !isHeld else { return }
+        guard isListening, !isHeld, !hearsHimself else { return }
         onLevel?(level)
     }
 

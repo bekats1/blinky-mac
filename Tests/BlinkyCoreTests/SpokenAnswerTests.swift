@@ -37,6 +37,28 @@ final class SpokenAnswerTests: XCTestCase {
         check(["მადლობა", "აუ"], to: georgianSend, .nothing)
     }
 
+    func testAnswersWhileHeStillReadsTheQuestion() {
+        func check(_ words: [String], over question: String, _ expected: SpokenAnswer?, line: UInt = #line) {
+            for text in words { XCTAssertEqual(SpokenAnswer.over(text, question: question), expected, "“\(text)” over “\(question)”", line: line) }
+        }
+        let quit = "Quit TextEdit (⌘Q)?", notes = "Press Return in Notes? It sends the message."
+        check(["Yes.", "Send the yes", "Send the email yes to Sam", "Send the email to Sam? Yes, send it", "yes please"], over: send, .yes)
+        check(["Quit text edit command Q yes", "Quit TextEdit, go ahead"], over: quit, .yes)
+        check(["No", "Send the email no", "Send the email to, no, don't"], over: send, .no)
+        check(["Press return in notes. No", "Press return, nope"], over: notes, .no)
+        check(["Yes, do it", "Press return yes do it sends the message"], over: notes, .yes)
+        check(["კი", "გავუგზავნო ეს კი", "გავუგზავნო ეს წერილი ნინოს დიახ"], over: georgianSend, .yes)
+        check(["არა", "გავუგზავნო ეს არა"], over: georgianSend, .no)
+        // Nobody but Blinky, also misheard.
+        check(["Send the email to Sam?", "Send it", "Send the mail to some", ""], over: send, nil)
+        check(["Press return in no", "Press"], over: notes, nil)
+        check(["Click yes in pages"], over: "Click “Yes” in Pages?", nil)
+        check(["Click don't save"], over: "Click “Don't Save” in Pages?", nil)
+        check(["Sure", "Click sure", "okay"], over: "Click “Share” in Photos?", nil)
+        // More than an answer.
+        check(["Send the email yes but make it shorter", "Send the no yes", "Send the not sure yes", "I think we should, yes"], over: send, nil)
+    }
+
     func testTheDeleteKeyAsksUnlessItOnlyEditsText() {
         for combo in [KeyCombo(key: "delete"), KeyCombo(modifiers: [.command], key: "delete"), KeyCombo(key: "forwarddelete")] {
             XCTAssertTrue(LiveKeyCheck.deletes(combo))

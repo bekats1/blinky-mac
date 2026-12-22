@@ -68,6 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Counts starts and stops, so a start that was called off meanwhile changes nothing when it returns.
     private var voiceAttempt = 0
     private var micReleaseTask: Task<Void, Never>?
+    private let answers = AnswerListener()
     /// Words were heard that haven't been sent yet.
     private var hasUnsentWords = false
     /// What is being said began before Blinky asked: no answer to his question.
@@ -419,7 +420,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Blinky's own voice: his mouth moves with it, and the microphone ignores it.
+    /// Blinky's own voice: his mouth moves with it, and the microphone ignores it. Only a question can be answered
+    /// while he still says it.
     private func wireSpeaker() {
         pet.followVoice { [weak self] in self?.speaker.level }
         speaker.mayTalk = { [weak self] in self?.hasUnsentWords != true }
@@ -432,15 +434,59 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.wake.isHeld = talking
             self.micReleaseTask?.cancel()
             if talking {
+                if self.speech.hearsHimself { self.speech.dropWords() }
                 self.speech.isHeld = true
-            } else {
+            }
+            self.micReleaseTask = Task { [weak self] in
                 // The last of his words is still in the room, and on its way through the microphone.
-                self.micReleaseTask = Task { [weak self] in
-                    try? await Task.sleep(for: .milliseconds(300))
-                    if !Task.isCancelled { self?.speech.isHeld = false }
-                }
+                try? await Task.sleep(for: .milliseconds(300))
+                if talking { await self?.hearAnswerOverHim() } else { await self?.releaseMicrophone() }
             }
         }
+        answers.isHearingSpeech = { [weak self] in self?.speech.isHearingSpeech ?? false }
+        answers.onSign = { [weak self] in self?.speaker.stop() }
+        answers.onAnswer = { [weak self] in self?.answerEarly($0) }
+    }
+
+    private func answerEarly(_ isYes: Bool) {
+        guard pet.question != nil, !speech.isDelivering else { return } // Already answered, or about to be.
+        Trace.note("a yes or no, before the end of the sentence")
+        speech.dropWords()
+        pet.userAnswered(isYes)
+    }
+
+    /// He reads out a question: opens the microphone for the answer, once it is on and earlier words are dealt with.
+    private func hearAnswerOverHim() async {
+        while !Task.isCancelled, speaker.isTalking {
+            if let question = pet.question, speaker.isSaying(question), speech.isListening, !hasUnsentWords, !speech.isDelivering {
+                answers.reset()
+                speech.hearAnswerOverHim()
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+    }
+
+    /// He is silent: what is heard from now on is the user's.
+    private func releaseMicrophone() async {
+        if speech.hearsHimself {
+            // The user began to answer at his last word.
+            // shortcut: a longer request that begins there is lost and has to be repeated, cancel the echo when that happens.
+            let end = ContinuousClock.now + .seconds(2)
+            var isAnswering = answers.isWaiting || speech.isHearingSpeech
+            while !Task.isCancelled, speech.hearsHimself, isAnswering, ContinuousClock.now < end {
+                try? await Task.sleep(for: .milliseconds(50))
+                isAnswering = answers.isWaiting || speech.heardVoice(within: 0.7)
+            }
+        }
+        guard !Task.isCancelled else { return }
+        let wasAsking = speech.hearsHimself ? pet.question : nil
+        let heard = speech.hearsHimself ? speech.dropWords() : nil
+        speech.isHeld = false
+        // The words of an answer just before his last one may arrive only now.
+        guard let wasAsking, let text = await heard?.value, !Task.isCancelled, pet.question == wasAsking, !hasUnsentWords, !speech.isHearingSpeech,
+              let answer = SpokenAnswer.over(text, question: wasAsking) else { return }
+        answerEarly(answer == .yes)
     }
 
     /// He stops talking and listens.
@@ -748,6 +794,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Blinky is about to ask something. Someone who talks to him answers by talking, so he listens even when the
     /// microphone was off, and turns it off again afterwards.
     private func questionBegins() {
+        answers.reset()
         wordsAreOlderThanQuestion = hasUnsentWords || speech.isDelivering
         if speech.isListening { soundGuard.called(now: ProcessInfo.processInfo.systemUptime) } // The answer counts, music or not.
         guard lastRequestWasSpoken, !speaker.isSilent, !isAway, !speech.isListening, !isStartingVoice else { return }
@@ -757,6 +804,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func questionEnded() {
+        answers.reset()
         guard listensForAnswer else { return }
         dropVoice()
     }
@@ -829,6 +877,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         speech.onPartial = { [weak self] text in
             guard let self else { return }
             if self.soundGuard.ignoresWords, !text.isEmpty { return }
+            if !self.wordsAreOlderThanQuestion {
+                self.answers.hear(text, to: self.pet.question, overHisVoice: self.speech.hearsHimself)
+            }
+            if self.speech.hearsHimself { return }
             self.hasUnsentWords = !text.isEmpty
             if text.isEmpty, !self.speech.isDelivering { self.wordsAreOlderThanQuestion = false }
             self.pet.setHearing(!text.isEmpty)

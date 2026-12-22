@@ -24,6 +24,10 @@ final class ReplySpeaker: NSObject, AVSpeechSynthesizerDelegate {
     /// Something is being said or waits to be.
     var isBusy: Bool { worker != nil }
     private(set) var isTalking = false { didSet { if isTalking != oldValue { onTalking(isTalking) } } }
+    /// What he says now or is about to.
+    private var current: String?
+    /// He is audible, and it is `text` that he says.
+    func isSaying(_ text: String) -> Bool { isTalking && current == BlinkyVoice.spoken(text) }
     /// How loud he is right now (0...1), or nil when the Mac's voice speaks: its loudness isn't known.
     var level: Double? { player.isPlaying ? player.level : nil }
 
@@ -76,7 +80,9 @@ final class ReplySpeaker: NSObject, AVSpeechSynthesizerDelegate {
         guard worker == nil, !queue.isEmpty else { return }
         worker = Task { [weak self] in
             while let self, !Task.isCancelled, !self.queue.isEmpty {
-                let problem = await self.say(self.queue.removeFirst())
+                let text = self.queue.removeFirst()
+                self.current = text
+                let problem = await self.say(text)
                 guard !Task.isCancelled else { return nil }
                 if let problem, problem != self.lastProblem { self.onProblem(problem) }
                 self.lastProblem = problem

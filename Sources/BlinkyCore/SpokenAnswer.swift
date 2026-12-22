@@ -8,6 +8,36 @@ public enum SpokenAnswer: Equatable, Sendable {
     /// Only "hm" or "thanks": the question stays.
     case nothing
 
+    /// The yes or no in what the microphone hears while Blinky still reads out `question`: his own words, and then
+    /// the user's. Only a clear yes counts, and none he may have said himself.
+    public static func over(_ text: String, question: String) -> SpokenAnswer? {
+        let words = SpokenOpening.split(text).words, asked = SpokenOpening.split(question).words
+        let said = asked.joined()
+        func isHis(_ word: String) -> Bool {
+            if asked.contains(word) { return true }
+            // "Notes" is heard as "no" at first, and "TextEdit" as "text edit".
+            return answerWords.contains(word) ? asked.contains { $0.hasPrefix(word) && !words.contains($0) } : said.contains(word)
+        }
+        guard let start = words.firstIndex(where: { answerWords.contains($0) && !isHis($0) }) else { return nil }
+        // The "it" of "Yes, do it" can be in the question too.
+        let others = words[..<start].filter { !isHis($0) }
+            + words[start...].filter { !isHis($0) || answerWords.contains($0) || fillers.contains($0) }
+        // Some of his words are misheard. The answer comes after them.
+        let end = others.lastIndex { !answerWords.contains($0) && !fillers.contains($0) }.map { $0 + 1 } ?? 0
+        guard end == 0 || end < words.filter(isHis).count else { return nil }
+        let answer = others[end...].joined(separator: " ")
+        switch of(answer, to: "") {
+        case .yes where negations.isDisjoint(with: others[..<end]) && isClearYes(answer): return .yes
+        case .no: return .no
+        default: return nil
+        }
+    }
+
+    private static func isClearYes(_ text: String) -> Bool {
+        let words = text.split(separator: " ").map(String.init)
+        return words.indices.contains { at in yeses.contains { words[at...].starts(with: $0) } }
+    }
+
     /// Nil when the words say something else.
     public static func of(_ text: String, to question: String) -> SpokenAnswer? {
         let words = SpokenOpening.split(text).words
@@ -97,6 +127,7 @@ public enum SpokenAnswer: Equatable, Sendable {
         "არა", "არ", "ნუ", "არ მინდა", "აღარ მინდა", "არ გინდა", "აღარ გინდა", "არ არის საჭირო", "არაა საჭირო", "საჭირო არ არის", "ჯერ არა", "ახლა არა",
         "არ გააკეთო", "გააუქმე", "გაჩერდი", "შეჩერდი", "დაივიწყე",
     ])
+    private static let answerWords = Set((yeses + weakYeses + noes).joined())
     private static let negations: Set<String> = ["no", "not", "don't", "dont", "cancel", "stop", "without", "არ", "არა", "ნუ", "აღარ", "გარეშე"]
     private static let fillers: Set<String> = [
         "please", "blinky", "hey", "oh", "um", "uh", "hm", "hmm", "mm", "now", "it", "that", "this", "them", "him", "her", "thanks", "thank", "you", "just",
