@@ -20,7 +20,7 @@ For the Anthropic format, a base URL that already ends in `/v1` or `/v1/messages
 
 Every API model has an id of the form `<preset id>/<model>`: the preset id from the table below plus the model name shown in Settings. The debug modes (`--bench`, `--dry-run`, `--run-task`, `--model`) and saved settings use it; Blinky's model menu doesn't show it (it lists the model name under the provider). The id is split at the first slash, so `openrouter/deepseek/deepseek-v4.1-flash` means preset `openrouter`, model `deepseek/deepseek-v4.1-flash`.
 
-What every backend sends: a short system prompt that teaches the action language, one example exchange, and the conversation so far (each user turn holds a `<screen>` block, sometimes a screenshot, and your words). Blinky asks the model not to "think" where the API allows it, because thinking adds seconds before the first action: Anthropic-format requests send `thinking: {"type": "disabled"}` for most models (Claude Sonnet 5.5 gets `between_tools` instead, and Claude Opus 5.5, which can't turn thinking off, gets `output_config: {"effort": "low"}`), and OpenAI-format presets send the lowest `reasoning_effort` the provider accepts (`low` for OpenAI and Groq; for Gemini, the lowest level each model family takes, see below). If the server answers 400 to the thinking setting, Blinky retries the turn without it and remembers that for the model.
+What every backend sends: a short system prompt that teaches the action language, one example exchange, and the conversation so far (each user turn holds a `<screen>` block, sometimes a screenshot, and your words). Blinky asks the model not to "think" where the API allows it, because thinking adds seconds before the first action: Anthropic-format requests send `thinking: {"type": "disabled"}` for most models (Claude Opus 5.6 and Sonnet 5.6, which can't turn thinking off, get `output_config: {"effort": "low"}` instead, and Claude Sonnet 5.5 gets `between_tools`), and OpenAI-format presets send the lowest `reasoning_effort` the provider accepts (`low` for OpenAI and Groq; for Gemini, the lowest level each model family takes, see below). If the server answers 400 to the thinking setting, Blinky retries the turn without it and remembers that for the model.
 
 A rejected `reasoning_effort` steps down a ladder instead of being dropped at once: `none`, then `minimal`, then `low`, and only a rejected `low` (or a value not on the ladder) leaves the field out. A model that can only think then reasons at its lowest level rather than its slower default. When the error says the parameter itself is unknown ("Unrecognized request argument", "Unsupported parameter", "Unknown name", "Extra inputs are not permitted"), the field is dropped at once, since any value would be rejected. The level a model settles on is remembered in memory and in UserDefaults, keyed by the base URL (scheme, host, port and path only, never credentials or a query string) and the model name, so the next launch starts there; no key is stored with it.
 
@@ -37,7 +37,7 @@ Some models can't read images. A preset lists them as text-only (the DeepSeek mo
 | `deepseek` | DeepSeek | `anthropicAPI` | `https://api.deepseek.com/anthropic` | `x-api-key` | `deepseek-flash` | `deepseek-flash`, `deepseek-v4-pro` |
 | `kimi` | Kimi (Moonshot) | `anthropicAPI` | `https://api.moonshot.ai/anthropic` | `Authorization: Bearer` | `kimi-k2.7-code-highspeed` | `kimi-k2.7-code-highspeed`, `kimi-k3`, `kimi-k2.6` |
 | `openrouter` | OpenRouter | `anthropicAPI` | `https://openrouter.ai/api` | `Authorization: Bearer` | `deepseek/deepseek-v4.1-flash` | `deepseek/deepseek-v4.1-flash`, `moonshotai/kimi-k3`, `openai/gpt-5.4-mini`, `anthropic/claude-haiku-5.5` |
-| `anthropic` | Anthropic API | `anthropicAPI` | `https://api.anthropic.com` | `x-api-key` | `claude-haiku-5-5` | `claude-haiku-5-5`, `claude-sonnet-5-5`, `claude-opus-5-5` |
+| `anthropic` | Anthropic API | `anthropicAPI` | `https://api.anthropic.com` | `x-api-key` | `claude-haiku-5-5` | `claude-haiku-5-5`, `claude-sonnet-5-6`, `claude-opus-5-6` |
 | `openai` | OpenAI | `openAI` | `https://api.openai.com/v1` | `Authorization: Bearer` | `gpt-5.4-mini` | `gpt-5.4-mini`, `gpt-5.4-nano`, `gpt-6.3-astra` |
 | `gemini` | Google Gemini | `openAI` | `https://generativelanguage.googleapis.com/v1beta/openai` | `Authorization: Bearer` | `gemini-3.8-flash` | `gemini-3.8-flash`, `gemini-3.5-flash-lite`, `gemini-4-hydrogen` |
 | `groq` | Groq | `openAI` | `https://api.groq.com/openai/v1` | `Authorization: Bearer` | `openai/gpt-oss-120b` | `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `meta-models/muse-spark-open` |
@@ -56,7 +56,7 @@ Not an API preset: Blinky starts your local `claude` CLI and talks to it over st
 
 1. Install Claude Code and run `claude` in Terminal once to sign in.
 2. Check that `claude -p "say hi"` prints a reply.
-3. In Blinky Settings, pick Claude Code. Choose Fastest (Haiku 5.5), Balanced (Sonnet 5.5) or Smartest (Opus 5.5).
+3. In Blinky Settings, pick Claude Code. Choose Fastest (Haiku 5.5), Balanced (Sonnet 5.6) or Smartest (Opus 5.6). Blinky asks for these versions by name, so an older Claude Code gives them too. Your own `ANTHROPIC_DEFAULT_SONNET_MODEL` and the like win, and on Bedrock, Vertex and Foundry Claude Code chooses.
 
 Blinky looks for the binary in `~/.local/bin`, `~/.claude/local`, `/opt/homebrew/bin`, `/usr/local/bin` and your `PATH`, and asks a login shell as a last resort. If it lives elsewhere, pick Claude Code as the provider and set Settings > Intelligence > Connection to Claude > Location (the section only appears while Claude Code is selected). Apps opened from Finder don't see variables exported in your shell profile, so `ANTHROPIC_API_KEY` set there won't reach the CLI; signing in is the reliable route.
 
@@ -115,8 +115,8 @@ Limits: the free models are rate-limited. When OpenCode reports a limit or start
 - Key: [platform.claude.com/settings/keys](https://platform.claude.com/settings/keys).
 - Endpoint `https://api.anthropic.com/v1/messages`. Blinky sends the key only as `x-api-key` and never sends an `Authorization` header to anthropic.com.
 - Prompt caching (`cache_control`) is turned on automatically for anthropic.com hosts; other hosts cache on their own or don't accept it.
-- Thinking: most models get `thinking: {"type": "disabled"}`. Claude Sonnet 5.5 rejects that and gets `thinking: {"type": "between_tools"}`; Claude Opus 5.5 can't turn thinking off, so it gets no `thinking` field and `output_config: {"effort": "low"}`. These models are recognized by the ids `claude-sonnet-5-5` and `claude-opus-5-5`; ids spelled another way, such as OpenRouter's `anthropic/claude-sonnet-5.5`, may get `disabled` first and then rely on the automatic retry without it.
-- Claude 5.5 models reject non-default temperatures, so Blinky leaves temperature unset.
+- Thinking: most models get `thinking: {"type": "disabled"}`. Claude Opus 5.6, Opus 5.5 and Sonnet 5.6 can't turn thinking off, so they get no `thinking` field and `output_config: {"effort": "low"}`; Claude Sonnet 5.5 gets `thinking: {"type": "between_tools"}`. These models are recognized by their ids, also when spelled with a dot like OpenRouter's `anthropic/claude-sonnet-5.6`. A model that Blinky doesn't know and that rejects `disabled` is asked again without it.
+- Claude 5.5 and 5.6 models reject non-default temperatures, so Blinky leaves temperature unset.
 
 ### OpenAI
 

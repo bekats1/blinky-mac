@@ -426,7 +426,7 @@ public struct ModelPreset: Sendable, Equatable, Identifiable {
     public static let anthropic = ModelPreset(
         id: "anthropic", title: "Anthropic API", backend: .anthropicAPI,
         baseURL: URL(string: "https://api.anthropic.com")!,
-        defaultModel: "claude-haiku-5-5", models: ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"],
+        defaultModel: "claude-haiku-5-5", models: ["claude-haiku-5-5", "claude-sonnet-5-6", "claude-opus-5-6"],
         needsAPIKey: true, keyHelpURL: URL(string: "https://platform.claude.com/settings/keys"), apiKeyHeader: .xAPIKey,
         setupNote: "Create a key in the Claude Console. Billed separately from a Claude subscription.")
 

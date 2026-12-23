@@ -72,7 +72,7 @@ enum WidgetSamples {
         let call = BlinkyWidget.Reminder(id: "1", title: georgian ? "დავურეკო ანას" : "Call Ana", due: now.addingTimeInterval(86_400), hasTime: true)
         let settings: [BlinkyWidget] = [
             .setting(.init(setting: .voice, value: "Jessica", old: "Eric")),
-            .setting(.init(setting: .model, value: "Claude Opus 5.5", old: "Claude Sonnet 5.5")),
+            .setting(.init(setting: .model, value: "Claude Opus 5.6", old: "Claude Sonnet 5.6")),
             .setting(.init(setting: .wake, value: "Off", old: "On")),
             .setting(.init(setting: .about, value: georgian ? "ჩემი ბრაუზერი არის Safari." : "My browser is Safari.", old: "")),
             .setting(.init(setting: .thinking, value: "Some", old: nil)),

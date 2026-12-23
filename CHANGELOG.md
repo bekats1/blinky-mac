@@ -6,6 +6,7 @@ All notable changes to Blinky are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Claude Sonnet 5.6 and Claude Opus 5.6 replace the 5.5 versions in Settings, through Claude Code and with an Anthropic API key. Blinky asks Claude Code for these versions by name, because an older Claude Code still takes "sonnet" and "opus" for 5.5. Claude Haiku 5.5 is still the newest Haiku.
 - Settings offer four of ElevenLabs' own voices (Eric is the default), which speak Georgian too. The four Georgian voices are gone from the list; one chosen before keeps speaking until you pick another.
 - English comes first. A new install follows the Mac's language: it detects the language you speak, or, when the Mac's first language is Georgian, listens for Georgian. Installs set up before keep Georgian. The language button switches from Detect to English. The examples in Settings follow the language: 100 dollars in euros, London for the weather.
 

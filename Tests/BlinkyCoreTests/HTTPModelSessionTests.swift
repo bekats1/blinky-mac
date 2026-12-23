@@ -502,7 +502,7 @@ final class HTTPModelConfigAndHistoryTests: XCTestCase {
         XCTAssertEqual(ModelPreset.minimax.models, ["DeepSeek-Flash", "MiniMax-M3.1-Flash", "MiniMax-M3"])
         XCTAssertEqual(ModelPreset.minimax.defaultModel, "DeepSeek-Flash")
         XCTAssertEqual(ModelPreset.anthropic.defaultModel, "claude-haiku-5-5")
-        XCTAssertEqual(ModelPreset.anthropic.models, ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"])
+        XCTAssertEqual(ModelPreset.anthropic.models, ["claude-haiku-5-5", "claude-sonnet-5-6", "claude-opus-5-6"])
         XCTAssertEqual(ModelPreset.ollama.backend, .ollama)
         XCTAssertEqual(ModelPreset.ollama.models, [])
         XCTAssertFalse(ModelPreset.ollama.needsAPIKey)
@@ -579,9 +579,10 @@ final class HTTPModelConfigAndHistoryTests: XCTestCase {
         XCTAssertEqual(HTTPModelWire.noThinkingSettings(model: "DeepSeek-Flash").thinking, "disabled")
         XCTAssertEqual(HTTPModelWire.noThinkingSettings(model: "claude-haiku-5-5").thinking, "disabled")
         XCTAssertEqual(HTTPModelWire.noThinkingSettings(model: "claude-sonnet-5-5").thinking, "between_tools")
-        let opus = HTTPModelWire.noThinkingSettings(model: "claude-opus-5-5")
-        XCTAssertNil(opus.thinking)
-        XCTAssertEqual(opus.effort, "low")
+        for model in ["claude-opus-5-5", "claude-opus-5-6", "claude-sonnet-5-6", "anthropic/claude-sonnet-5.6"] {
+            XCTAssertNil(HTTPModelWire.noThinkingSettings(model: model).thinking, model)
+            XCTAssertEqual(HTTPModelWire.noThinkingSettings(model: model).effort, "low", model)
+        }
 
         let messages: [HTTPChatMessage] = [.user([.text("hi")])]
         var config = ModelPreset.anthropic.makeConfig(model: "claude-opus-5-5", apiKey: key, systemPrompt: "S")

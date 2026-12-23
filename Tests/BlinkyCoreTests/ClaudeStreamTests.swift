@@ -164,6 +164,14 @@ final class ClaudeLaunchConfigTests: XCTestCase {
         XCTAssertEqual(args.last, "--debug")
     }
 
+    func testSessionEnvironmentNamesTheNewestModels() {
+        let env = ClaudeLaunchConfig.sessionEnvironment(["ANTHROPIC_DEFAULT_OPUS_MODEL": "mine"])
+        XCTAssertEqual(env["ANTHROPIC_DEFAULT_HAIKU_MODEL"], "claude-haiku-5-5")
+        XCTAssertEqual(env["ANTHROPIC_DEFAULT_SONNET_MODEL"], "claude-sonnet-5-6")
+        XCTAssertEqual(env["ANTHROPIC_DEFAULT_OPUS_MODEL"], "mine", "the user's own choice stays")
+        XCTAssertNil(ClaudeLaunchConfig.sessionEnvironment(["CLAUDE_CODE_USE_BEDROCK": "1"])["ANTHROPIC_DEFAULT_SONNET_MODEL"])
+    }
+
     func testSanitizedEnvironment() {
         let env = ClaudeLaunchConfig.sanitizedEnvironment([
             "HOME": "/Users/me", "PATH": "/usr/bin:/bin", "CLAUDECODE": "1", "CLAUDE_CODE_ENTRYPOINT": "cli",

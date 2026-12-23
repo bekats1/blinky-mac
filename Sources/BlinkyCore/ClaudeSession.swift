@@ -270,7 +270,7 @@ private final class ClaudeChildProcess: @unchecked Sendable {
         process.executableURL = URL(fileURLWithPath: config.executablePath)
         process.arguments = config.arguments()
         process.currentDirectoryURL = URL(fileURLWithPath: config.workingDirectory, isDirectory: true)
-        process.environment = ClaudeLaunchConfig.sanitizedEnvironment(ProcessInfo.processInfo.environment)
+        process.environment = ClaudeLaunchConfig.sessionEnvironment(ProcessInfo.processInfo.environment)
         process.qualityOfService = .userInteractive
         let stdinPipe = Pipe()
         let stdoutPipe = Pipe()

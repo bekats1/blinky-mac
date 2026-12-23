@@ -284,6 +284,20 @@ public struct ClaudeLaunchConfig: Sendable, Equatable {
         return env
     }
 
+    /// The session's environment: ``sanitizedEnvironment(_:)``, with "haiku", "sonnet" and "opus" standing for the
+    /// versions that Settings names. An older CLI still takes them for the previous ones.
+    /// What the user has set stays, and so do the names on Bedrock, Vertex and Foundry, which differ.
+    /// shortcut: a provider set only in Claude Code's settings.json isn't seen here, read that file if its users report "model not found".
+    static func sessionEnvironment(_ base: [String: String]) -> [String: String] {
+        var env = sanitizedEnvironment(base)
+        guard !env.keys.contains(where: { $0.hasPrefix("CLAUDE_CODE_USE_") }) else { return env }
+        for id in ModelPreset.anthropic.models { // "claude-opus-5-6" → ANTHROPIC_DEFAULT_OPUS_MODEL
+            let key = "ANTHROPIC_DEFAULT_\(id.split(separator: "-")[1].uppercased())_MODEL"
+            if env[key] == nil { env[key] = id }
+        }
+        return env
+    }
+
     /// `CLAUDE_CODE_*` variables that are the user's own configuration rather than a parent session's.
     static func isUserConfiguration(_ key: String) -> Bool {
         // CLAUDE_CODE_USE_BEDROCK/VERTEX/FOUNDRY, CLAUDE_CODE_SKIP_BEDROCK_AUTH…, CLAUDE_CODE_CLIENT_CERT/KEY…

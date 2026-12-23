@@ -122,8 +122,8 @@ struct ModelChoice: Identifiable, Hashable {
     /// Models run by the local Claude Code CLI (your Claude subscription).
     static let claude: [ModelChoice] = [
         ModelChoice(id: "haiku", name: "Fastest", detail: "Claude Haiku 5.5 — lowest latency"),
-        ModelChoice(id: "sonnet", name: "Balanced", detail: "Claude Sonnet 5.5 — smarter, still quick"),
-        ModelChoice(id: "opus", name: "Smartest", detail: "Claude Opus 5.5 — best for hard tasks"),
+        ModelChoice(id: "sonnet", name: "Balanced", detail: "Claude Sonnet 5.6 — smarter, still quick"),
+        ModelChoice(id: "opus", name: "Smartest", detail: "Claude Opus 5.6 — best for hard tasks"),
     ]
 
     /// API models with a friendlier name than their model id.

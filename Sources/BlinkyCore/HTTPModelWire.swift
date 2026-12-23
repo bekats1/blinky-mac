@@ -252,7 +252,7 @@ struct HTTPModelRequestPlan: Sendable {
     /// The model may spend output tokens on reasoning with this request: an OpenAI-compatible request with
     /// a reasoning effort other than "none" (or whose effort the server rejected, so the model reasons at its
     /// default), or an Anthropic-compatible one that leaves thinking on, can only lower the effort
-    /// (Claude Opus 5.5) or whose server rejected the "don't think" setting (Kimi coding models). Local
+    /// (Claude Opus and Sonnet 5.6) or whose server rejected the "don't think" setting (Kimi coding models). Local
     /// servers (Ollama, LM Studio, …) keep their limit: their context windows are small.
     var mayReason: Bool {
         switch config.backend {
@@ -490,12 +490,12 @@ enum HTTPModelWire {
 
     /// How to ask an Anthropic-compatible model not to think. Most models (DeepSeek-Flash, MiniMax, Claude
     /// Haiku 5.5) take `thinking: {type: "disabled"}`; Claude Sonnet 5.5 rejects that and uses
-    /// `between_tools`; Claude Opus 5.5 / Fable / Mythos can't turn thinking off, so the lowest effort is
-    /// requested instead. Unknown models that reject `disabled` are retried without it automatically.
+    /// `between_tools`; Claude Opus 5.5 and 5.6, Sonnet 5.6, Fable and Mythos can't turn thinking off, so the
+    /// lowest effort is requested instead. Unknown models that reject `disabled` are retried without it automatically.
     /// Dotted ids (OpenRouter's `anthropic/claude-opus-5.5`) match like hyphenated ones.
     static func noThinkingSettings(model: String) -> (thinking: String?, effort: String?) {
         let id = model.lowercased().replacingOccurrences(of: ".", with: "-")
-        if id.contains("opus-5-5") || id.contains("fable") || id.contains("mythos") { return (nil, "low") }
+        if ["opus-5-5", "opus-5-6", "sonnet-5-6", "fable", "mythos"].contains(where: id.contains) { return (nil, "low") }
         if id.contains("sonnet-5-5") { return ("between_tools", nil) }
         return ("disabled", nil)
     }

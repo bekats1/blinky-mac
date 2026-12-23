@@ -52,7 +52,7 @@ final class SelfControlTests: XCTestCase {
     }
 
     func testModelsThatAreSetUp() async throws {
-        _ = try await change(.model, "Opus 5.5")
+        _ = try await change(.model, "Opus 5.6")
         XCTAssertEqual(settings.model, "opus")
         let same = try await change(.model, "smartest")
         XCTAssertNil(same.old)
