@@ -57,7 +57,7 @@ protocol LiveSpeechEngine: AnyObject {
 
 /// Live dictation that commits on short pauses.
 ///
-/// One `AVAudioEngine` input tap runs for the whole listening session. Its audio feeds the live
+/// One input tap runs for the whole listening session. Its audio feeds the live
 /// recognizer (Apple's SpeechAnalyzer on macOS 26 and later, `SFSpeechRecognizer` before that or when
 /// SpeechAnalyzer has no model for the language), whose words are reported through `onPartial` as they
 /// arrive. Once no new words have arrived for `AppSettings.voiceCommitPause` seconds, the utterance is
@@ -116,7 +116,8 @@ final class SpeechListener: SpeechListening {
     private let settings: AppSettings
     private let voiceModel: VoiceModelStore
     private let log = Logger(subsystem: "app.blinky", category: "speech")
-    private let engine = AVAudioEngine()
+    /// A new one for every start (`startAudioEngine`); nil until the first.
+    private var engine: AVAudioEngine?
 
     private var recognizer: LiveSpeechEngine?
     private var audioSink: SpeechAudioSink?
@@ -214,7 +215,19 @@ final class SpeechListener: SpeechListening {
         self.recorder = recorder
         self.modelLanguage = modelLanguage
         do {
-            try startAudioEngine()
+            for attempt in 1... {
+                do {
+                    try startAudioEngine()
+                    break
+                } catch where attempt < Tuning.engineRestartAttempts {
+                    // A Bluetooth microphone needs a moment to switch on, and can refuse or report no format until then.
+                    try? await Task.sleep(for: Tuning.engineRestartDelay)
+                    guard token == startToken, !isListening, !Task.isCancelled else {
+                        recognizer.end()
+                        return
+                    }
+                }
+            }
         } catch {
             recognizer.end()
             self.recorder = nil
@@ -224,11 +237,6 @@ final class SpeechListener: SpeechListening {
 
         self.recognizer = recognizer
         isListening = true
-        configurationObserver = NotificationCenter.default.addObserver(
-            forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.restartAudioEngine(attempt: 1) }
-        }
         connect(recognizer)
     }
 
@@ -242,11 +250,7 @@ final class SpeechListener: SpeechListening {
         commitTimer = nil
         engineRestartTimer = nil
 
-        if let configurationObserver { NotificationCenter.default.removeObserver(configurationObserver) }
-        configurationObserver = nil
-
-        engine.stop()
-        engine.inputNode.removeTap(onBus: 0)
+        stopAudioEngine()
         recognizer?.end()
         recognizer = nil
         audioSink?.setConsumer(nil)
@@ -329,37 +333,54 @@ final class SpeechListener: SpeechListening {
         connect(replacement)
     }
 
-    /// Installs the input tap (with a fresh sink) and starts the engine.
+    /// Installs the input tap (with a fresh sink) and starts the engine. A new engine each time: one that has been used
+    /// keeps the sample rate of the microphone it had, and can't start on another (error -10868), such as AirPods
+    /// after the Mac's own.
     private func startAudioEngine() throws {
+        let engine = AVAudioEngine()
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
         guard format.channelCount > 0, format.sampleRate > 0 else { throw SpeechListenerError.noInputDevice }
 
         let sink = SpeechAudioSink(recorder: recorder, levelHandler: Self.levelHandler(for: self))
         sink.setHeld(isHeld)
-        input.removeTap(onBus: 0)
         // nil format: tap in the bus's current format, which avoids a format-mismatch exception
         // if the device changes between reading the format and installing the tap.
         input.installTap(onBus: 0, bufferSize: 1024, format: nil, block: Self.tapBlock(feeding: sink))
+        self.engine = engine
+        configurationObserver = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.restartAudioEngine(attempt: 1) }
+        }
         engine.prepare()
         do {
             try engine.start()
         } catch {
-            input.removeTap(onBus: 0)
+            stopAudioEngine()
+            log.error("Microphone didn't start at \(format.sampleRate, privacy: .public) Hz: \(error.localizedDescription, privacy: .public)")
             throw SpeechListenerError.audioEngineFailed(error.localizedDescription)
         }
+        log.notice("Microphone on: \(format.sampleRate, privacy: .public) Hz, \(format.channelCount, privacy: .public) channels")
         audioSink = sink
     }
 
+    private func stopAudioEngine() {
+        if let configurationObserver { NotificationCenter.default.removeObserver(configurationObserver) }
+        configurationObserver = nil
+        engine?.stop()
+        engine?.inputNode.removeTap(onBus: 0)
+        engine = nil
+    }
+
     /// Handles `AVAudioEngineConfigurationChange` (input device or sample rate changed): the
-    /// engine has stopped itself, so reinstall the tap for the new format and start again.
+    /// engine has stopped itself, so start a new one.
     private func restartAudioEngine(attempt: Int) {
         engineRestartTimer?.cancel()
         engineRestartTimer = nil
         guard isListening else { return }
 
-        engine.stop()
-        engine.inputNode.removeTap(onBus: 0)
+        stopAudioEngine()
         audioSink?.setConsumer(nil)
         audioSink = nil
         do {
