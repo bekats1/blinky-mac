@@ -260,6 +260,7 @@ final class PrintingExecutorProxy: ActionExecuting, ActionExecutorDelegate {
     }
 
     func enqueue(_ action: Action) { inner.enqueue(action) }
+    func enqueueQuestion(_ text: String) { inner.enqueueQuestion(text) }
     func drain() async { await inner.drain() }
     func cancelAll() { inner.cancelAll() }
     func forgetApprovals() { inner.forgetApprovals() }

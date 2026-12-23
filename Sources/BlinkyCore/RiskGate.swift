@@ -62,6 +62,12 @@ enum RiskGate {
 
         case let .type(text):
             if let command = dangerousShellText(text) {
+                // One question for the text and its Return, when it can show all that will run.
+                if text.contains(where: \.isNewline), text.trimmingCharacters(in: .whitespacesAndNewlines) == command, command.count <= 160,
+                   isTerminal(screen: screen, openedApp: openedApp) {
+                    return RiskQuestion(text: "Type “\(command.truncatedForDisplay(160))” in \(appName)? Return runs the command. It can change or delete files.",
+                                        waiverWords: [])
+                }
                 return RiskQuestion(text: "Type “\(command.truncatedForDisplay(40))” in \(appName)? It can change or delete files.",
                                     waiverWords: [])
             }
@@ -132,6 +138,11 @@ enum RiskGate {
     /// so this matches the target's own words rather than synonyms ("Remove this notification?" does
     /// not cover "Delete account", and "Delete the draft?" doesn't either).
     static func covers(_ confirmText: String, _ question: RiskQuestion) -> Bool {
+        !question.waiverWords.isEmpty && named(in: confirmText).isSuperset(of: question.waiverWords)
+    }
+
+    /// The words of a question, with "send" and "delete" for what Georgian calls them.
+    private static func named(in confirmText: String) -> Set<String> {
         var named = Set(words(confirmText))
         // The gate's own words: "It sends the message."
         if named.contains("sends") { named.insert("send") }
@@ -140,7 +151,28 @@ enum RiskGate {
         if named.contains(where: { $0.contains("გზავნ") && !$0.hasPrefix("გზავნილ") }) { named.insert("send") }
         // So do all forms of "to delete" (წავშალო, წაიშალოს, წაშლა).
         if named.contains(where: { word in ["წაშალ", "წაშლ", "წავშალ", "წავშლ", "წაიშალ", "წაიშლ"].contains(where: word.hasPrefix) }) { named.insert("delete") }
-        return !question.waiverWords.isEmpty && named.isSuperset(of: question.waiverWords)
+        return named
+    }
+
+    /// Whether clicking `element` only answers the "Are you sure?" of an app about the deletion the user approved right
+    /// before (`approved`): asking again would be the same question twice. It is not the same when the dialog names a
+    /// thing, a number or a reach ("all") that the approved question didn't, nor for an account.
+    /// shortcut: a name without quotation marks isn't noticed; compare all words if an app turns out to write it so.
+    static func repeatsDeletion(_ element: UIElementInfo, approved: String) -> Bool {
+        guard let dialog = element.dialog, riskyLabel(element) != nil || confirmsWarning(element, in: nil) != nil else { return false }
+        let deletions: Set<String> = ["delete", "erase", "remove", "empty"]
+        let said = named(in: approved), asked = Set(words(element.label + " " + dialog))
+        guard !said.isDisjoint(with: deletions), !asked.isDisjoint(with: deletions.union(["deleted", "erased", "removed"])) else { return false }
+        let further: Set<String> = ["all", "every", "everything", "everyone", "send", "sent", "pay", "purchase", "buy", "replace", "uninstall"]
+        guard asked.intersection(further).isSubset(of: said), !asked.contains("account") else { return false }
+        let lowered = approved.lowercased()
+        // What stands in quotation marks, and numbers other than one.
+        var rest = Substring(dialog), things: [String] = []
+        while let match = rest.range(of: #"“[^”]+”|‘[^’]+’|"[^"]+"|«[^»]+»|\d+"#, options: .regularExpression) {
+            things.append(rest[match].trimmingCharacters(in: CharacterSet(charactersIn: "“”‘’\"«»")).lowercased())
+            rest = rest[match.upperBound...]
+        }
+        return things.allSatisfy { $0 == "1" || lowered.contains($0) }
     }
 
     // MARK: Buttons
@@ -429,11 +461,26 @@ public enum LiveKeyCheck {
         public let text: String
         let waiverWords: Set<String>
 
+        /// `waiverWords`: what a `confirm` must say to stand in for it. Empty: only these very words do.
+        public init(text: String, waiverWords: Set<String> = []) {
+            self.text = text
+            self.waiverWords = waiverWords
+        }
+
+        /// The one thing to ask when a `confirm` comes right before a step that has this question: the user isn't
+        /// asked twice, and hears the exact step unless the `confirm` names it too.
+        public func asked(insteadOf confirm: String) -> String { isCovered(byConfirm: confirm) ? confirm : text }
+
         /// Whether an approved `confirm` right before this key covers it: the same text (the risk gate
         /// already asked the same question), or a confirm naming the button (`RiskGate.covers`).
         public func isCovered(byConfirm confirm: String) -> Bool {
             confirm == text || RiskGate.covers(confirm, RiskGate.RiskQuestion(text: text, waiverWords: waiverWords))
         }
+    }
+
+    /// Whether clicking `element` only repeats a deletion the user has just approved (`RiskGate.repeatsDeletion`).
+    public static func repeatsDeletion(_ element: UIElementInfo, approved: String) -> Bool {
+        RiskGate.repeatsDeletion(element, approved: approved)
     }
 
     /// Whether a click on an element of this role presses something.

@@ -21,8 +21,10 @@ import os
 ///
 /// Approvals are scoped: an approved `confirm` covers password checks in the next action only, and
 /// only when it mentions a password (`PasswordCheck`); a password approval covers that field only;
-/// guarded shortcuts and risky `open`s always ask with their own executor-written prompt, unless that
-/// same prompt was the last one approved.
+/// guarded shortcuts and risky `open`s always ask with their own executor-written prompt.
+///
+/// One step brings one question: a `confirm` waits for the action after it, and gives way to that action's own
+/// question unless it names the same step (`ask(_:before:)`).
 ///
 /// Blinky's own windows are invisible to perception, so input acts as if they weren't there:
 /// the island gives up keyboard focus before keys are posted, and its windows let mouse
@@ -57,6 +59,12 @@ final class ActionExecutor: ActionExecuting {
     private var drainWaiters: [UUID: CheckedContinuation<Void, Never>] = [:]
     private var pauseWaiters: [CheckedContinuation<Void, Never>] = []
     private var feedback: [String] = []
+    /// A `confirm` that hasn't been asked yet: it waits for the action it is about.
+    private var heldConfirm: String?
+    /// The queued questions that are Blinky's own (`enqueueQuestion`): those are asked as they are.
+    private var ownQuestions: Set<String> = []
+    /// The last question the user said yes to, and the app then in front, until an action that wasn't asked about.
+    private var approvedStep: (question: String, pid: pid_t?, uptime: TimeInterval)?
     /// When an explicit `confirm` was approved; the next action that touches the UI takes it.
     private var confirmApprovedAt: TimeInterval?
     /// The approved `confirm` mentioned a password, so it may cover the next action's password checks.
@@ -150,7 +158,20 @@ final class ActionExecutor: ActionExecuting {
         startWorkerIfNeeded()
     }
 
+    func enqueueQuestion(_ text: String) {
+        if case .confirm = queue.last { queue.removeLast() } else if queue.isEmpty { heldConfirm = nil }
+        ownQuestions.insert(text)
+        enqueue(.confirm(text))
+    }
+
     func drain() async {
+        // A question that ends the queue has no action to wait for: `look` does nothing here but let it be asked.
+        var endsOnQuestion = queue.isEmpty && heldConfirm != nil
+        if case .confirm = queue.last { endsOnQuestion = true }
+        if endsOnQuestion {
+            queue.append(.look(screenshot: false))
+            startWorkerIfNeeded()
+        }
         guard isBusy else { return }
         let id = UUID()
         await withTaskCancellationHandler {
@@ -172,6 +193,8 @@ final class ActionExecutor: ActionExecuting {
         worker?.cancel()
         worker = nil
         batchDrop = BatchDrop()
+        heldConfirm = nil
+        ownQuestions = []
         confirmApprovedAt = nil
         confirmCoversPassword = false
         actionIsConfirmed = false
@@ -189,6 +212,7 @@ final class ActionExecutor: ActionExecuting {
     func forgetApprovals() {
         approvedPasswordFields.removeAll()
         lastExactApproval = nil
+        approvedStep = nil
     }
 
     func takeFeedback() -> [String] {
@@ -199,6 +223,8 @@ final class ActionExecutor: ActionExecuting {
         openedAppPID = nil
         // A `confirm` covers the next action of its own batch only. One whose action never ran (the line
         // after it was refused before reaching the queue) must not carry into the next turn.
+        heldConfirm = nil
+        ownQuestions = []
         confirmApprovedAt = nil
         confirmCoversPassword = false
         approvedConfirmText = nil
@@ -281,18 +307,6 @@ final class ActionExecutor: ActionExecuting {
 
     private func perform(_ action: Action, generation gen: Int) async {
         let started = ContinuousClock.now
-        if action.touchesUI {
-            // An approved `confirm` that mentioned a password covers the next action that does
-            // something, and only that one.
-            let confirmIsFresh = confirmApprovedAt.map {
-                ProcessInfo.processInfo.systemUptime - $0 < Self.approvalWindow
-            } ?? false
-            actionIsConfirmed = confirmCoversPassword && confirmIsFresh
-            precedingConfirm = confirmIsFresh ? approvedConfirmText : nil
-            confirmApprovedAt = nil
-            confirmCoversPassword = false
-            approvedConfirmText = nil
-        }
         let outcome: String
         do {
             try await execute(action, generation: gen)
@@ -314,6 +328,7 @@ final class ActionExecutor: ActionExecuting {
             outcome = "declined"
             if gen == generation {
                 addFeedback("User declined: \(message)")
+                heldConfirm = nil
                 batchDrop.start(.declined, dropping: queue)
                 queue.removeAll()
             }
@@ -325,6 +340,26 @@ final class ActionExecutor: ActionExecuting {
     }
 
     private func execute(_ action: Action, generation gen: Int) async throws {
+        if let held = heldConfirm {
+            heldConfirm = nil
+            if case let .confirm(next) = action { heldConfirm = next }
+            try await ask(held, before: action, generation: gen)
+        } else if case let .confirm(first) = action {
+            heldConfirm = first
+        }
+        if action.touchesUI {
+            // An approved `confirm` that mentioned a password covers the next action that does
+            // something, and only that one.
+            let confirmIsFresh = confirmApprovedAt.map {
+                ProcessInfo.processInfo.systemUptime - $0 < Self.approvalWindow
+            } ?? false
+            actionIsConfirmed = confirmCoversPassword && confirmIsFresh
+            precedingConfirm = confirmIsFresh ? approvedConfirmText : nil
+            confirmApprovedAt = nil
+            confirmCoversPassword = false
+            approvedConfirmText = nil
+            if precedingConfirm == nil { approvedStep = nil }
+        }
         // What was pointed out may move or go away now.
         if action.touchesUI { overlay.endExplanation() }
         let hadNewTab = hasNewTab
@@ -468,14 +503,8 @@ final class ActionExecutor: ActionExecuting {
             announce(action, action.shortDescription)
             overlay.clearAnnotations()
 
-        case .confirm(let message):
-            announce(action, action.shortDescription)
-            try await askUser(message, generation: gen)
-            confirmApprovedAt = ProcessInfo.processInfo.systemUptime
-            confirmCoversPassword = PasswordCheck.confirmCovers(message)
-            approvedConfirmText = message
-            lastExactApproval = nil
-
+        case .confirm:
+            return // asked before the next action
         case .look, .done, .unfinished, .bye, .dictate, .untype:
             return // handled by the agent loop
         }
@@ -519,8 +548,7 @@ final class ActionExecutor: ActionExecuting {
     private func checkPoint(_ target: ResolvedTarget, generation gen: Int) async throws {
         guard target.element == nil, let control = await ActuationAX.control(at: target.point) else { return }
         try Task.checkCancellation()
-        let appName = NSWorkspace.shared.frontmostApplication?.localizedName ?? "the app"
-        guard let question = LiveKeyCheck.clickQuestion(control, appName: appName) else { return }
+        guard let question = clickQuestion(control) else { return }
         if let confirm = precedingConfirm, question.isCovered(byConfirm: confirm) { return }
         try await askUser(question.text, generation: gen)
         lastExactApproval = nil
@@ -528,6 +556,10 @@ final class ActionExecutor: ActionExecuting {
             throw ExecutorError.failed("“\(control.label.truncatedForDisplay(30))” is no longer there; look again")
         }
         try Task.checkCancellation()
+    }
+
+    private func clickQuestion(_ control: UIElementInfo) -> LiveKeyCheck.Question? {
+        LiveKeyCheck.clickQuestion(control, appName: NSWorkspace.shared.frontmostApplication?.localizedName ?? "the app")
     }
 
     /// Focuses the target, checks that the focus landed on it, selects all, then types the text
@@ -1016,14 +1048,19 @@ final class ActionExecutor: ActionExecuting {
         if !pending.isEmpty { await input.press(pending) }
     }
 
-    /// Asks before the Delete key removes something other than text: a layer, a file, an email. A focus that
-    /// can't be read asks too.
-    private func checkDeletion(generation gen: Int) async throws {
+    /// The question before the Delete key when it would remove something other than text: a layer, a file, an email. A
+    /// focus that can't be read asks too.
+    private func deletionQuestion() async -> LiveKeyCheck.Question? {
         let focus = await ActuationAX.focusedField()
         let length = await ActuationAX.focusedTextProbe()?.state.length
+        if LiveKeyCheck.editsText(role: focus.role, length: length) { return nil }
+        return LiveKeyCheck.deletionQuestion(appName: NSWorkspace.shared.frontmostApplication?.localizedName ?? "the app")
+    }
+
+    private func checkDeletion(generation gen: Int) async throws {
+        let found = await deletionQuestion()
         try Task.checkCancellation()
-        if LiveKeyCheck.editsText(role: focus.role, length: length) { return }
-        let question = LiveKeyCheck.deletionQuestion(appName: NSWorkspace.shared.frontmostApplication?.localizedName ?? "the app")
+        guard let question = found else { return }
         if let confirm = precedingConfirm, question.isCovered(byConfirm: confirm) { return }
         try await askUser(question.text, generation: gen)
         lastExactApproval = nil
@@ -1037,16 +1074,7 @@ final class ActionExecutor: ActionExecuting {
     /// window's default button. A target that can't be read asks nothing here (the gate's check stands),
     /// and an approved `confirm` or identical question right before covers it.
     private func checkLiveKeyTarget(_ key: String, generation gen: Int) async throws {
-        let front = NSWorkspace.shared.frontmostApplication
-        let appName = front?.localizedName ?? "the app"
-        var found = LiveKeyCheck.appQuestion(key: key, bundleID: front?.bundleIdentifier, appName: appName)
-        if found == nil, let target = await ActuationAX.keyTarget(for: key) {
-            found = LiveKeyCheck.question(key: key, target: target, appName: appName)
-            if found == nil, key != "space" {
-                found = LiveKeyCheck.formQuestion(focused: target.focused, screen: resolver.lastObservation,
-                                                  frontBundleID: front?.bundleIdentifier, appName: appName)
-            }
-        }
+        let found = await liveQuestion(key)
         try Task.checkCancellation()
         guard let question = found else { return }
         if let confirm = precedingConfirm, question.isCovered(byConfirm: confirm) { return }
@@ -1063,6 +1091,16 @@ final class ActionExecutor: ActionExecuting {
         lastExactApproval = nil
         await prepareKeyboard() // a question takes the keyboard
         try Task.checkCancellation()
+    }
+
+    private func liveQuestion(_ key: String) async -> LiveKeyCheck.Question? {
+        let front = NSWorkspace.shared.frontmostApplication
+        let appName = front?.localizedName ?? "the app"
+        if let question = LiveKeyCheck.appQuestion(key: key, bundleID: front?.bundleIdentifier, appName: appName) { return question }
+        guard let target = await ActuationAX.keyTarget(for: key) else { return nil }
+        if let question = LiveKeyCheck.question(key: key, target: target, appName: appName) { return question }
+        return key == "space" ? nil : LiveKeyCheck.formQuestion(focused: target.focused, screen: resolver.lastObservation,
+                                                               frontBundleID: front?.bundleIdentifier, appName: appName)
     }
 
     /// The focus after typing `part`, which ended with Tabs or Returns. When the keys probably
@@ -1358,19 +1396,74 @@ final class ActionExecutor: ActionExecuting {
     }
 
     /// Asks with an executor-written prompt naming the exact step (a guarded shortcut, or an
-    /// `open` that could run something). Always asks: the same words can mean another file or email by now, and a
-    /// model-written `confirm` never counts.
+    /// `open` that could run something). Asks every time: the same words can mean another file or email by now, and
+    /// other words in a `confirm` never count.
     private func requireExactApproval(_ prompt: String, generation gen: Int) async throws {
-        try await askUser(prompt, generation: gen)
+        // Asked a moment ago, in place of the `confirm` before this step. Used up: a second press asks again.
+        if precedingConfirm == prompt { precedingConfirm = nil } else { try await askUser(prompt, generation: gen) }
         lastExactApproval = (prompt: prompt, uptime: ProcessInfo.processInfo.systemUptime)
     }
 
     /// Asks the user; throws `.declined` on "no", or `CancellationError` if the queue was
     /// cancelled while the question was up. Callers record what the approval covers.
     private func askUser(_ message: String, generation gen: Int) async throws {
+        let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
         let approved = await delegate?.executorNeedsConfirmation(message) ?? false
         guard gen == generation, !Task.isCancelled else { throw CancellationError() }
         guard approved else { throw ExecutorError.declined(message) }
+        approvedStep = (message, front, ProcessInfo.processInfo.systemUptime)
+    }
+
+    /// Asks the `confirm` that came right before `action`, or in its place the question that `action` would bring by
+    /// itself. Nothing when the action only answers an app's own "Are you sure?" to what was approved just before.
+    private func ask(_ confirm: String, before action: Action, generation gen: Int) async throws {
+        if case let .click(.element(id), .left, _, _) = action, let step = approvedStep,
+           step.pid == NSWorkspace.shared.frontmostApplication?.processIdentifier,
+           ProcessInfo.processInfo.systemUptime - step.uptime < Self.approvalWindow,
+           let element = resolver.lastObservation?.elements.first(where: { $0.id == id }),
+           LiveKeyCheck.repeatsDeletion(element, approved: step.question) { return }
+        let own = ownQuestions.contains(confirm) ? nil : try await ownQuestion(of: action)
+        let question = Action.confirm(own?.asked(insteadOf: confirm) ?? confirm)
+        guard case let .confirm(text) = question else { return }
+        announce(question, question.shortDescription)
+        try await askUser(text, generation: gen)
+        confirmApprovedAt = ProcessInfo.processInfo.systemUptime
+        confirmCoversPassword = PasswordCheck.confirmCovers(text)
+        approvedConfirmText = text
+        lastExactApproval = nil
+    }
+
+    /// The question `action` would ask first if it ran now. The checks right before a press still run after it.
+    private func ownQuestion(of action: Action) async throws -> LiveKeyCheck.Question? {
+        switch action {
+        case let .key(combos):
+            await prepareKeyboard()
+            try await ensureKeyboardTarget()
+            let front = NSWorkspace.shared.frontmostApplication
+            let shortcut = combos.lazy.compactMap {
+                Self.guardedShortcutPrompt(for: $0, bundleID: front?.bundleIdentifier, appName: front?.localizedName)
+            }.first
+            if let shortcut { return LiveKeyCheck.Question(text: shortcut) }
+            guard let first = combos.first else { return nil }
+            if LiveKeyCheck.deletes(first) { return await deletionQuestion() }
+            return LiveKeyCheck.isGuarded(first, frontBundleID: front?.bundleIdentifier) ? await liveQuestion(first.key) : nil
+        case let .type(text):
+            await prepareKeyboard()
+            try await ensureKeyboardTarget()
+            switch await ActuationAX.focusedField().security {
+            case .secure: return LiveKeyCheck.Question(text: Self.passwordPrompt, waiverWords: ["password"])
+            case .unknown: return LiveKeyCheck.Question(text: Self.unknownFieldPrompt, waiverWords: ["password"])
+            case .notSecure: return text.contains(where: \.isNewline) && !input.willPaste(text) ? await liveQuestion("return") : nil
+            }
+        case let .click(target, .left, _, _), let .drag(target, _), let .set(target, _):
+            let target = try resolve(target)
+            guard target.element == nil else { return nil }
+            return await ActuationAX.control(at: target.point).flatMap(clickQuestion)
+        case let .open(target, _):
+            return AppLauncher.question(before: target).map { LiveKeyCheck.Question(text: $0) }
+        default:
+            return nil
+        }
     }
 
     private struct GuardedShortcut {

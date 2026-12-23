@@ -130,6 +130,8 @@ enum GeorgianQuestion {
          ["ჩავწერო „", .part(1), "“? პროგრამა: ", .part(2), ". ამან შეიძლება ფაილები შეცვალოს ან წაშალოს."]),
         (#"Type “(.*)” in (.*)\? Return sends the message\."#,
          ["ჩავწერო და გავაგზავნო „", .part(1), "“? პროგრამა: ", .part(2), "."]),
+        (#"Type “(.*)” in (.*)\? Return runs the command\. It can change or delete files\."#,
+         ["ჩავწერო და გავუშვა ბრძანება „", .part(1), "“? პროგრამა: ", .part(2), ". ამან შეიძლება ფაილები შეცვალოს ან წაშალოს."]),
         (#"Type “(.*)” in (.*)\? Return runs the command\."#,
          ["ჩავწერო და გავუშვა ბრძანება „", .part(1), "“? პროგრამა: ", .part(2), "."]),
         (#"Press Return in (.*)\? It runs the command\."#, ["გავუშვა ბრძანება? პროგრამა: ", .part(1), "."]),

@@ -188,6 +188,9 @@ public protocol ActionExecuting: AnyObject {
     /// Queue an action behind those already queued. Returns immediately. Control actions
     /// (`look`, `done`) are ignored by the executor; the agent loop handles them.
     func enqueue(_ action: Action)
+    /// Queues Blinky's own question about the action queued next. It takes the place of a `confirm` right before it, so
+    /// that the user is asked once.
+    func enqueueQuestion(_ text: String)
     /// Suspends until every queued action has finished (or the queue was cancelled).
     func drain() async
     /// Drops queued actions and abandons the one in flight as soon as possible.
@@ -206,6 +209,7 @@ public protocol ActionExecuting: AnyObject {
 }
 
 extension ActionExecuting {
+    public func enqueueQuestion(_ text: String) { enqueue(.confirm(text)) }
     public func forgetApprovals() {}
     public var openedAppPID: Int32? { nil }
     public var mayHaveUnfinishedStep: Bool { false }

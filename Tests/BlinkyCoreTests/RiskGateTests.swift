@@ -179,12 +179,35 @@ final class RiskGateTests: XCTestCase {
         XCTAssertNil(RiskGate.question(for: .key([KeyCombo(key: "tab")]), screen: terminal, openedApp: nil))
         XCTAssertNotNil(RiskGate.question(for: .type("ls\n"), screen: screen(), openedApp: "iTerm"))
         // Whatever the model called the app, the one in front counts when the key is pressed.
+        let dangerous = RiskGate.question(for: .type("rm -rf build\n"), screen: terminal, openedApp: nil)
+        XCTAssertEqual(dangerous, "Type “rm -rf build” in Terminal? Return runs the command. It can change or delete files.")
+        XCTAssertEqual(RiskGate.question(for: .type("ls\nrm -rf build\n"), screen: terminal, openedApp: nil),
+                       "Type “rm -rf build” in Terminal? It can change or delete files.", "Return asks too: this doesn't show all that runs")
         let live = LiveKeyCheck.appQuestion(key: "return", bundleID: "com.apple.Terminal", appName: "Terminal")
+        XCTAssertEqual(live?.isCovered(byConfirm: dangerous ?? ""), true, "asked once")
         XCTAssertEqual(live?.isCovered(byConfirm: "Type “ls ⏎ ” in Terminal? Return runs the command."), true, "asked once")
         XCTAssertEqual(live?.isCovered(byConfirm: "Press Return in com.apple.Terminal? It runs the command."), true)
         XCTAssertEqual(live?.isCovered(byConfirm: "Run the tests?"), false)
         XCTAssertNil(LiveKeyCheck.appQuestion(key: "space", bundleID: "com.apple.Terminal", appName: "Terminal"))
         XCTAssertNil(LiveKeyCheck.appQuestion(key: "return", bundleID: "com.apple.Notes", appName: "Notes"))
+    }
+
+    func testAnAppsOwnAreYouSureAboutAnApprovedDeletionIsNotAskedAgain() {
+        func repeats(_ label: String, _ dialog: String, after approved: String) -> Bool {
+            LiveKeyCheck.repeatsDeletion(inDialog(1, label, dialog), approved: approved)
+        }
+        XCTAssertTrue(repeats("Delete", "Delete this note? This cannot be undone.", after: "Delete the note?"))
+        XCTAssertTrue(repeats("Delete", "Are you sure you want to delete “Taxes”?", after: "Delete the Taxes note?"))
+        XCTAssertTrue(repeats("Delete", "Are you sure you want to delete “Taxes”?", after: "წავშალო Taxes?"))
+        XCTAssertTrue(repeats("Empty Trash", "Are you sure you want to permanently erase the items in the Trash?", after: "Empty the Trash?"))
+        XCTAssertFalse(repeats("Delete", "Are you sure you want to delete “Taxes”?", after: "Delete the draft?"), "another thing")
+        XCTAssertFalse(repeats("Delete", "Delete 12 notes?", after: "Delete the note?"), "more than was approved")
+        XCTAssertFalse(repeats("Delete All", "Delete all notes in this folder?", after: "Delete the note?"))
+        XCTAssertFalse(repeats("Delete Account", "Delete your account?", after: "Delete my account?"), "always asked")
+        XCTAssertFalse(repeats("Delete", "Delete this note?", after: "Move the note to Archive?"))
+        XCTAssertFalse(repeats("Send", "Send without a subject?", after: "Delete the draft?"))
+        XCTAssertFalse(LiveKeyCheck.repeatsDeletion(UIElementInfo(id: 1, role: "AXButton", label: "Delete", frame: .zero), approved: "Delete the note?"),
+                       "not in a dialog")
     }
 
     func testReturnSendsInTheAppInFrontWhateverTheModelCalledIt() {

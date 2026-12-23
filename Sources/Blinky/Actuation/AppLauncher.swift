@@ -151,7 +151,7 @@ final class AppLauncher {
     /// awaits `approve` with a question naming it; `approve` throws to cancel the open.
     /// Throws `AppLauncherError` (with name suggestions), `CancellationError`, or what `approve` throws.
     func open(_ target: String, approve: (String) async throws -> Void) async throws -> OpenResult {
-        let query = target.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "\"'`“”‘’")))
+        let query = Self.unquoted(target)
         guard !query.isEmpty else { throw AppLauncherError.emptyTarget }
 
         if let url = Self.explicitURL(from: query) {
@@ -625,6 +625,13 @@ final class AppLauncher {
         }
         if trustedSchemes.contains(url.scheme?.lowercased() ?? "") { return nil }
         return "Open \(url.absoluteString.truncatedForDisplay(maxPromptTargetLength))?"
+    }
+
+    /// The question `open` asks before it opens `target`, if it has one.
+    static func question(before target: String) -> String? { explicitURL(from: unquoted(target)).flatMap(approvalPrompt) }
+
+    private static func unquoted(_ target: String) -> String {
+        target.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "\"'`“”‘’")))
     }
 
     /// Files, packages and apps outside the standard folders can run code when opened (a

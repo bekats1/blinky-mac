@@ -1012,7 +1012,9 @@ public final class AgentController: ActionExecutorDelegate {
         }
         if phase != .confirming { phaseBeforeConfirm = phase }
         phase = .confirming
+        Trace.note("asks you")
         let approved = await ui.agentConfirm(language == .georgian ? GeorgianQuestion.text(for: message) : message)
+        Trace.note(approved ? "you said yes" : "no yes")
         guard gen == generation else { return false }
         let restored = phaseBeforeConfirm ?? .acting
         phaseBeforeConfirm = nil
@@ -1110,7 +1112,7 @@ public final class AgentController: ActionExecutorDelegate {
         phase = .acting
         for action in actions {
             if let question = RiskGate.question(for: action, screen: screenForGate, openedApp: nil) {
-                executor.enqueue(.confirm(question))
+                executor.enqueueQuestion(question)
             }
             executor.enqueue(action)
         }
@@ -1984,7 +1986,7 @@ public final class AgentController: ActionExecutorDelegate {
         // characters scrolls in the bubble, so the words that matter could sit out of sight: it covers nothing.
         if let question = RiskGate.riskQuestion(for: action, screen: screenForGate, openedApp: turn.openedApp),
            !(turn.lastConfirm.map { $0.count <= 200 && RiskGate.covers($0, question) } ?? false) {
-            executor.enqueue(.confirm(question.text))
+            executor.enqueueQuestion(question.text)
         }
         switch action {
         case let .confirm(text):
