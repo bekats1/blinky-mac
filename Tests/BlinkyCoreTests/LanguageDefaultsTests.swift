@@ -16,12 +16,8 @@ final class LanguageDefaultsTests: XCTestCase {
         XCTAssertFalse(LanguageDefaults.keepsGeorgian(hasCompletedOnboarding: false, isMarked: false))
     }
 
-    func testStartingLanguageAndVoice() {
+    func testStartingLanguage() {
         XCTAssertEqual(LanguageDefaults.scribeLanguage(prefersGeorgian: false), .auto)
         XCTAssertEqual(LanguageDefaults.scribeLanguage(prefersGeorgian: true), .georgian)
-        XCTAssertEqual(LanguageDefaults.voice(prefersGeorgian: false).shortName, "Eric")
-        XCTAssertEqual(LanguageDefaults.voice(prefersGeorgian: true).shortName, "Giorgi")
-        XCTAssertEqual(BlinkyVoice.suggested.first, BlinkyVoice.international.first)
-        XCTAssertEqual(Set(BlinkyVoice.suggested.map(\.id)).count, BlinkyVoice.suggested.count)
     }
 }

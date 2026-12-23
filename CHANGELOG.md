@@ -6,7 +6,8 @@ All notable changes to Blinky are listed here. The format follows [Keep a Change
 
 ### Changed
 
-- English comes first. A new install follows the Mac's language: it detects the language you speak and has an English voice (Eric), or, when the Mac's first language is Georgian, listens for Georgian with a Georgian voice. Installs set up before keep Georgian. Settings offer four of ElevenLabs' own voices before the four Georgian ones, and the language button switches from Detect to English. The examples in Settings follow the language: 100 dollars in euros, London for the weather.
+- Settings offer four of ElevenLabs' own voices (Eric is the default), which speak Georgian too. The four Georgian voices are gone from the list; one chosen before keeps speaking until you pick another.
+- English comes first. A new install follows the Mac's language: it detects the language you speak, or, when the Mac's first language is Georgian, listens for Georgian. Installs set up before keep Georgian. The language button switches from Detect to English. The examples in Settings follow the language: 100 dollars in euros, London for the weather.
 
 ### Fixed
 

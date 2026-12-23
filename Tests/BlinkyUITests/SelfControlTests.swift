@@ -68,7 +68,7 @@ final class SelfControlTests: XCTestCase {
         settings.maxStepsPerTask = 40
         settings.voiceAccuracy = .best
         settings.blinkyVoice = BlinkyVoice.macVoiceID
-        for (setting, value) in [(BlinkySetting.steps, "100"), (.screenshots, "always"), (.listener, "elevenlabs"), (.voice, "Keto"), (.about, "My browser is Safari.")] {
+        for (setting, value) in [(BlinkySetting.steps, "100"), (.screenshots, "always"), (.listener, "elevenlabs"), (.voice, "Jessica"), (.about, "My browser is Safari.")] {
             let question = try await control.question(setting, value)
             XCTAssertNotNil(question, setting.rawValue)
         }
@@ -96,26 +96,26 @@ final class SelfControlTests: XCTestCase {
 
     func testWithoutAKeyHeSaysWhoCanAddIt() async {
         hasKey = false
-        let voice = await problem(.voice, "Keto"), listener = await problem(.listener, "elevenlabs")
+        let voice = await problem(.voice, "Jessica"), listener = await problem(.listener, "elevenlabs")
         XCTAssertTrue(voice?.contains("only the user can add") == true)
         XCTAssertTrue(listener?.contains("only the user can add") == true)
     }
 
     func testWithoutElevenLabsTheMacSpeaksToo() async throws {
-        _ = try await change(.voice, "Keto")
-        let keto = settings.blinkyVoice
+        _ = try await change(.voice, "Jessica")
+        let jessica = settings.blinkyVoice
         let card = try await change(.listener, "apple")
         XCTAssertEqual(settings.blinkyVoice, BlinkyVoice.macVoiceID)
-        XCTAssertEqual(AppSettings(defaults: defaults).elevenLabsVoice, keto, "remembered")
+        XCTAssertEqual(AppSettings(defaults: defaults).elevenLabsVoice, jessica, "remembered")
         XCTAssertTrue(control.undo(card.id))
-        XCTAssertEqual(settings.blinkyVoice, keto)
+        XCTAssertEqual(settings.blinkyVoice, jessica)
 
         // Back to ElevenLabs: its voice returns, and he says so when he asks.
         settings.voiceAccuracy = .best
         let question = try await control.question(.listener, "elevenlabs")
         XCTAssertEqual(question, SelfQuestion.listenerAndVoice)
         settings.voiceAccuracy = .elevenLabs
-        XCTAssertEqual(settings.blinkyVoice, keto)
+        XCTAssertEqual(settings.blinkyVoice, jessica)
 
         // The Mac's voice, chosen by itself, stays.
         settings.blinkyVoice = BlinkyVoice.macVoiceID
@@ -127,8 +127,8 @@ final class SelfControlTests: XCTestCase {
 
         // So does an ElevenLabs voice chosen while the Mac listens.
         settings.voiceAccuracy = .appleOnly
-        settings.blinkyVoice = keto
-        XCTAssertEqual(AppSettings(defaults: defaults).blinkyVoice, keto)
+        settings.blinkyVoice = jessica
+        XCTAssertEqual(AppSettings(defaults: defaults).blinkyVoice, jessica)
     }
 
     func testLanguageDependsOnWhoListens() async throws {

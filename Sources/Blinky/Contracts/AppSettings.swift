@@ -282,7 +282,7 @@ final class AppSettings: ObservableObject {
     var speaksWithElevenLabs: Bool { blinkyVoice != BlinkyVoice.macVoiceID }
     /// The ElevenLabs voice he has or had last.
     var elevenLabsVoice: String {
-        speaksWithElevenLabs ? blinkyVoice : defaults.string(forKey: Keys.elevenLabsVoice) ?? defaultVoice.id
+        speaksWithElevenLabs ? blinkyVoice : defaults.string(forKey: Keys.elevenLabsVoice) ?? BlinkyVoice.suggested[0].id
     }
     /// Choosing ElevenLabs to listen also brings back its voice, because it left with it.
     var voiceReturnsWithListener: Bool { !speaksWithElevenLabs && defaults.bool(forKey: Keys.voiceReturnsWithListener) }
@@ -316,24 +316,18 @@ final class AppSettings: ObservableObject {
     /// Where the first-run window was, to carry on from there after macOS restarts the app (`OnboardingFlow`). Empty: nowhere.
     @Published var onboardingPlace: String { didSet { defaults.set(onboardingPlace, forKey: Keys.onboardingPlace) } }
 
-    /// Speaks Georgian by default: the Mac's first language is Georgian, or Blinky was set up when Georgian was
-    /// everyone's default (`LanguageDefaults`).
-    private let prefersGeorgian: Bool
-    private var defaultVoice: BlinkyVoice.Voice { LanguageDefaults.voice(prefersGeorgian: prefersGeorgian) }
-
     init(defaults: UserDefaults = .standard, preferredLanguages: [String] = Locale.preferredLanguages) {
         self.defaults = defaults
         let keepsGeorgian = LanguageDefaults.keepsGeorgian(
             hasCompletedOnboarding: defaults.bool(forKey: Keys.onboarded),
             isMarked: defaults.bool(forKey: LanguageDefaults.markerKey))
         defaults.set(true, forKey: LanguageDefaults.markerKey)
-        prefersGeorgian = keepsGeorgian || LanguageDefaults.prefersGeorgian(preferredLanguages)
+        // Listens for Georgian by default: the Mac's first language is Georgian, or Blinky was set up when Georgian was
+        // everyone's default.
+        let prefersGeorgian = keepsGeorgian || LanguageDefaults.prefersGeorgian(preferredLanguages)
         if keepsGeorgian {
             // Earlier builds defaulted to Georgian without saving it; save it, so it stays what it was.
-            let georgianVoice = LanguageDefaults.voice(prefersGeorgian: true).id
             if defaults.string(forKey: Keys.scribeLanguage) == nil { defaults.set(ScribeLanguage.georgian.rawValue, forKey: Keys.scribeLanguage) }
-            if defaults.string(forKey: Keys.blinkyVoice) == nil { defaults.set(georgianVoice, forKey: Keys.blinkyVoice) }
-            if defaults.string(forKey: Keys.elevenLabsVoice) == nil { defaults.set(georgianVoice, forKey: Keys.elevenLabsVoice) }
         }
         model = defaults.string(forKey: Keys.model) ?? "haiku"
         providerBaseURLs = defaults.dictionary(forKey: Keys.baseURLs) as? [String: String] ?? [:]
@@ -362,7 +356,7 @@ final class AppSettings: ObservableObject {
         opensWhileTalking = defaults.object(forKey: Keys.opensWhileTalking) as? Bool ?? true
         thinksAhead = defaults.object(forKey: Keys.thinksAhead) as? Bool ?? true
         worksWhileTalking = defaults.object(forKey: Keys.worksWhileTalking) as? Bool ?? true
-        blinkyVoice = defaults.string(forKey: Keys.blinkyVoice) ?? LanguageDefaults.voice(prefersGeorgian: prefersGeorgian).id
+        blinkyVoice = defaults.string(forKey: Keys.blinkyVoice) ?? BlinkyVoice.suggested[0].id
         let speed = defaults.object(forKey: Keys.blinkyVoiceSpeed) as? Double ?? BlinkyVoice.defaultSpeed
         blinkyVoiceSpeed = min(max(speed, BlinkyVoice.speeds.lowerBound), BlinkyVoice.speeds.upperBound)
         typingKey = TypingKeyPreset(rawValue: defaults.string(forKey: Keys.typingKey) ?? "") ?? .controlShiftSpace

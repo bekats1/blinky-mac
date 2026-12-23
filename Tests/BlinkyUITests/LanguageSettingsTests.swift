@@ -17,19 +17,17 @@ final class LanguageSettingsTests: XCTestCase {
     func testANewInstallFollowsTheMac() {
         let english = AppSettings(defaults: defaults, preferredLanguages: ["en-GB"])
         XCTAssertEqual(english.scribeLanguage, .auto)
-        XCTAssertEqual(english.blinkyVoice, BlinkyVoice.international[0].id)
+        XCTAssertEqual(english.blinkyVoice, BlinkyVoice.suggested[0].id)
         defaults.removePersistentDomain(forName: suite)
         let georgian = AppSettings(defaults: defaults, preferredLanguages: ["ka-GE"])
         XCTAssertEqual(georgian.scribeLanguage, .georgian)
-        XCTAssertEqual(georgian.blinkyVoice, BlinkyVoice.georgian[0].id)
+        XCTAssertEqual(georgian.blinkyVoice, BlinkyVoice.suggested[0].id)
     }
 
     func testAnEarlierInstallKeepsGeorgian() {
         defaults.set(true, forKey: "hasCompletedOnboarding")
         let settings = AppSettings(defaults: defaults, preferredLanguages: ["en-US"])
         XCTAssertEqual(settings.scribeLanguage, .georgian)
-        XCTAssertEqual(settings.blinkyVoice, BlinkyVoice.georgian[0].id)
-        XCTAssertEqual(settings.elevenLabsVoice, BlinkyVoice.georgian[0].id)
         let again = AppSettings(defaults: defaults, preferredLanguages: ["en-US"])
         XCTAssertEqual(again.scribeLanguage, .georgian, "saved, so it stays")
     }

@@ -14,7 +14,7 @@ public enum BlinkyVoice {
     /// How fast he may talk, as a multiple of the voice's own pace. The app speeds the sound up itself (at the
     /// same pitch): ElevenLabs' own setting stops at 1.2.
     public static let speeds = 0.8...1.8
-    /// The Georgian voices read at a storyteller's pace, which is slow for short answers.
+    /// The voices read at a storyteller's pace, which is slow for short answers.
     public static let defaultSpeed = 1.25
 
     public struct Voice: Identifiable, Hashable, Sendable {
@@ -29,32 +29,24 @@ public enum BlinkyVoice {
             self.isFemale = isFemale
         }
 
-        /// "Keto" of "Keto, friendly".
+        /// "Eric" of "Eric, smooth".
         public var shortName: String {
             String(name.components(separatedBy: " - ")[0].prefix { !",–—(|".contains($0) }).trimmingCharacters(in: .whitespaces)
         }
     }
 
-    /// ElevenLabs' own voices, in every account: American English, and the other languages its models speak.
-    public static let international: [Voice] = [
+    /// The voices offered in Settings, before the user's own. ElevenLabs' own, in every account: American English, and
+    /// the other languages its models speak, Georgian too.
+    public static let suggested: [Voice] = [
         Voice(id: "cjVigY5qzO86Huf0OWal", name: "Eric, smooth", isFemale: false),
         Voice(id: "iP95p4xoKVk53GoZ742B", name: "Chris, down-to-earth", isFemale: false),
         Voice(id: "cgSgspJ2msm6clMCkdW9", name: "Jessica, playful", isFemale: true),
         Voice(id: "SAz9YHcvj6GT2YYXdXww", name: "River, relaxed"),
     ]
-    /// Native Georgian voices from ElevenLabs' library. They speak English too, with a Georgian accent.
-    public static let georgian: [Voice] = [
-        Voice(id: "Nv45676mL9ReG4hX7uGA", name: "Giorgi, warm", isFemale: false),
-        Voice(id: "rCGWvP23pRalhFaroDEW", name: "Levan, calm", isFemale: false),
-        Voice(id: "92zC1TCpGMkJBJnVz5Mk", name: "Luka, storyteller", isFemale: false),
-        Voice(id: "aq72Z76MKoXKqX3Su0AJ", name: "Keto, friendly", isFemale: true),
-    ]
-    /// The voices offered in Settings, before the user's own.
-    public static let suggested: [Voice] = international + georgian
     /// Chosen instead of an ElevenLabs voice: the Mac speaks, and nothing is sent anywhere.
     public static let macVoiceID = "mac"
 
-    /// The voice the user means: a name ("Keto"), or "male" / "female" (another one if he sounds like that already).
+    /// The voice the user means: a name ("Jessica"), or "male" / "female" (another one if he sounds like that already).
     public static func match(_ text: String, among voices: [Voice], current: String) -> Voice? {
         let wanted = text.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
         guard !wanted.isEmpty else { return nil }

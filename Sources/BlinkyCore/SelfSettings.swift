@@ -1,6 +1,6 @@
 import Foundation
 
-/// The settings Blinky may change about himself when he is asked to (`setting voice "Keto"`).
+/// The settings Blinky may change about himself when he is asked to (`setting voice "Jessica"`).
 ///
 /// What isn't here he can't change: API keys and server addresses, macOS permissions, his approval questions and
 /// "step aside when I use the mouse". Changes that send something to a new place, keep the microphone on, let him
@@ -143,7 +143,7 @@ extension BlinkyWidget {
 extension ActionParser {
     /// `setting <name> <value>`.
     static func parseSetting(words: [String], line: String) -> ParseResult {
-        guard let name = words.first else { return .invalid(line: line, reason: "setting needs a name and a value: setting voice \"Keto\"") }
+        guard let name = words.first else { return .invalid(line: line, reason: "setting needs a name and a value: setting voice \"Jessica\"") }
         let value = words.dropFirst().joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: "= ").union(.newlines))
         guard let setting = BlinkySetting(name: name) else {
             if BlinkySetting.isLocked(words.joined(separator: "-")) {

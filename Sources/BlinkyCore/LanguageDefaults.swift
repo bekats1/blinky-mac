@@ -24,9 +24,4 @@ public enum LanguageDefaults {
     public static func scribeLanguage(prefersGeorgian: Bool) -> ScribeLanguage {
         prefersGeorgian ? .georgian : .auto
     }
-
-    /// The ElevenLabs voice Blinky has at first.
-    public static func voice(prefersGeorgian: Bool) -> BlinkyVoice.Voice {
-        prefersGeorgian ? BlinkyVoice.georgian[0] : BlinkyVoice.international[0]
-    }
 }

@@ -128,7 +128,7 @@ To talk in a language Apple doesn't recognize, such as Georgian, or to mix langu
 
 Blinky is in English first, and fully at home in Georgian, which was the language he was made in.
 
-- **What starts in which language.** A new install follows your Mac: with Georgian as the Mac's first language he listens for Georgian and has a Georgian voice; otherwise he detects the language you speak and has an English voice. Everything can be changed in Settings. If you used Blinky before English became the default, your setup stays Georgian.
+- **What starts in which language.** A new install follows your Mac: with Georgian as the Mac's first language he listens for Georgian; otherwise he detects the language you speak. Everything can be changed in Settings. If you used Blinky before English became the default, your setup stays Georgian.
 - **Talking and answers.** The AI answers in the language you used. Speech to text covers 14 languages on your Mac, Apple's languages with Apple, and 90+ with ElevenLabs; his ElevenLabs voice speaks them too.
 - **English and Georgian only, for now.** The things Blinky does without asking the AI understand English and Georgian: instant commands ("open Safari", "scroll down"), widgets ("what's the weather?"), yes and no to his questions, goodbyes and settings changes. In other languages those requests go to the AI, which is slower but works. Settings and the rest of the app are in English.
 
@@ -136,7 +136,7 @@ Adding a language is welcome; [CONTRIBUTING.md](CONTRIBUTING.md#adding-a-languag
 
 ### His voice
 
-With **Blinky talks** on, Blinky answers your questions aloud. He does what you ask for silently, and only speaks up when he needs something from you, wants your approval, or couldn't do it. He speaks through ElevenLabs (the `eleven_v4_turbo` model, which speaks Georgian and 90+ other languages), with the voice you pick under Settings > **Voice**: four of ElevenLabs' own voices (Eric is the default), four native Georgian voices, any voice in your own ElevenLabs account, or the Mac's built-in voice. **Hear him** plays a sample.
+With **Blinky talks** on, Blinky answers your questions aloud. He does what you ask for silently, and only speaks up when he needs something from you, wants your approval, or couldn't do it. He speaks through ElevenLabs (the `eleven_v4_turbo` model, which speaks Georgian and 90+ other languages), with the voice you pick under Settings > **Voice**: four of ElevenLabs' own voices (Eric is the default), any voice in your own ElevenLabs account, or the Mac's built-in voice. **Hear him** plays a sample.
 
 He uses the same ElevenLabs key as voice input. The key needs **Text to Speech** access, and Voices read access if you want your own voices in the list. If ElevenLabs can't speak, the reason appears in small print under his reply and the Mac's voice takes over (macOS has none for Georgian, so then he stays quiet).
 
@@ -286,7 +286,7 @@ This is what the model writes. Every line is one command, and each line runs as 
 | `timer` | `timer 10m "Tea"`, `timer cancel` | Start or cancel a timer. |
 | `remind` | `remind "Call Sam" 2026-12-20T17:00` | Add a reminder. `checkoff "Call Sam"` completes one. |
 | `event` | `event "Dentist" 2026-12-20T15:00 45m` | Add an event to the calendar. |
-| `setting` | `setting voice "Keto"`, `setting model opus`, `setting speed 1.4` | Change one of [his own settings](#he-can-change-himself). `show settings permissions` opens the Settings window. |
+| `setting` | `setting voice "Jessica"`, `setting model opus`, `setting speed 1.4` | Change one of [his own settings](#he-can-change-himself). `show settings permissions` opens the Settings window. |
 | `remember` | `remember people "Brother is Luka"`, `forget "Brother is Luka"` | Remember or forget something [about you](#he-gets-to-know-you). |
 | `note` | `note "Click here" #12` | Show a note, next to a target if one is given. |
 | `draw` | `draw 100,100 200,150 300,100` | Freehand line through the given points. |

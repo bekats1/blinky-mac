@@ -8,7 +8,7 @@ final class SelfSettingsTests: XCTestCase {
     }
 
     func testCommands() {
-        XCTAssertEqual(parse(#"setting voice "Keto""#), .changeSetting(.voice, value: "Keto"))
+        XCTAssertEqual(parse(#"setting voice "Jessica""#), .changeSetting(.voice, value: "Jessica"))
         XCTAssertEqual(parse("setting speed 1.4"), .changeSetting(.speed, value: "1.4"))
         XCTAssertEqual(parse("setting hey-blinky = off"), .changeSetting(.wake, value: "off"))
         XCTAssertEqual(parse(#"setting about "My browser is Safari.""#), .changeSetting(.about, value: "My browser is Safari."))
@@ -39,13 +39,10 @@ final class SelfSettingsTests: XCTestCase {
     }
 
     func testVoicesByNameAndGender() {
-        let georgian = BlinkyVoice.georgian, giorgi = georgian[0].id
-        XCTAssertEqual(BlinkyVoice.match("keto", among: BlinkyVoice.suggested, current: giorgi)?.shortName, "Keto")
-        XCTAssertEqual(BlinkyVoice.match("female", among: georgian, current: giorgi)?.shortName, "Keto")
-        XCTAssertEqual(BlinkyVoice.match("male", among: georgian, current: georgian[3].id)?.shortName, "Giorgi")
-        XCTAssertEqual(BlinkyVoice.match("male", among: georgian, current: giorgi)?.shortName, "Levan")
-        XCTAssertNil(BlinkyVoice.match("Morgan", among: BlinkyVoice.suggested, current: giorgi))
         let eric = BlinkyVoice.suggested[0].id
+        XCTAssertNil(BlinkyVoice.match("Morgan", among: BlinkyVoice.suggested, current: eric))
+        XCTAssertEqual(BlinkyVoice.match("jessica", among: BlinkyVoice.suggested, current: eric)?.shortName, "Jessica")
+        XCTAssertEqual(BlinkyVoice.match("male", among: BlinkyVoice.suggested, current: BlinkyVoice.suggested[1].id)?.shortName, "Eric", "round again")
         XCTAssertEqual(BlinkyVoice.match("female", among: BlinkyVoice.suggested, current: eric)?.shortName, "Jessica")
         XCTAssertEqual(BlinkyVoice.match("male", among: BlinkyVoice.suggested, current: eric)?.shortName, "Chris")
         XCTAssertEqual(BlinkyVoice.match("river", among: BlinkyVoice.suggested, current: eric)?.isFemale, nil)
@@ -94,22 +91,22 @@ final class SelfSettingsTaskTests: XCTestCase {
         let controller = AgentController(session: session, perception: MockPerception(), executor: executor, ui: ui, settings: {
             AgentSettings(settleDelayMs: 0, sparseElementThreshold: 5, instantCommands: false)
         })
-        var voice = "Giorgi"
+        var voice = "Eric"
         controller.describeSelf = { "voice \(voice)" }
-        executor.widgets = { _ in .setting(.init(setting: .voice, value: "Keto", old: "Giorgi")) }
+        executor.widgets = { _ in .setting(.init(setting: .voice, value: "Jessica", old: "Eric")) }
 
         controller.submit("change your voice", source: .typed)
         await waitUntil("first") { session.sent.count == 1 }
-        XCTAssertTrue(session.sentTexts[0].contains("<you>\nvoice Giorgi\n</you>"))
-        session.reply("setting voice \"Keto\"\ndone\n")
+        XCTAssertTrue(session.sentTexts[0].contains("<you>\nvoice Eric\n</you>"))
+        session.reply("setting voice \"Jessica\"\ndone\n")
         await waitUntil("idle") { controller.phase == .idle }
         XCTAssertEqual(ui.widgets.count, 1)
         XCTAssertEqual(ui.said, [], "the card says it")
 
-        voice = "Keto"
+        voice = "Jessica"
         controller.submit("who are you", source: .typed)
         await waitUntil("second") { session.sent.count == 2 }
-        XCTAssertTrue(session.sentTexts[1].contains("<you>\nvoice Keto\n</you>"))
+        XCTAssertTrue(session.sentTexts[1].contains("<you>\nvoice Jessica\n</you>"))
         session.reply("say \"Blinky.\"\ndone\n")
         await waitUntil("idle again") { controller.phase == .idle }
 
